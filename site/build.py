@@ -305,6 +305,11 @@ def build_freecad(m: Model, out: Path, args) -> None:
     dst = out / "files" / m.slug
     dst.mkdir(parents=True, exist_ok=True)
     log: list[str] = []
+    # GUI のスクリーンショットは手元で撮ったものがリポジトリにあればそれを使う
+    png = src.with_suffix(".png")
+    if png.exists():
+        shutil.copy(png, dst / png.name)
+        m.files["png"] = png.name
     with tempfile.TemporaryDirectory(prefix="fcexport-") as tmp:
         tmp = Path(tmp)
         raw = tmp / "raw.glb"
@@ -352,11 +357,6 @@ def build_freecad(m: Model, out: Path, args) -> None:
         except Exception as e:  # noqa: BLE001
             log.append(f"GLB 変換に失敗: {e!r}")
 
-    # GUI のスクリーンショットは手元で撮ったものがリポジトリにあればそれを使う
-    png = src.with_suffix(".png")
-    if png.exists():
-        shutil.copy(png, dst / png.name)
-        m.files["png"] = png.name
     m.log = "\n".join(log)
     m.status = "ok" if "glb" in m.files else "failed"
     if m.status == "failed":
