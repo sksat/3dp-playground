@@ -1,0 +1,112 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # リリース版 (2026.11-RC0 等) は --enable=lazy-union を持たないので nightly を使う。
+  # files.openscad.org の snapshot は古いものから消えるため、404 になったら日付と SHA256 を更新する。
+  OPENSCAD_APPIMAGE: OpenSCAD-2026.12.08-x86_64.AppImage
+  OPENSCAD_SHA256: 71099536c0553f9a3e64acc75cefbce0fc3920c69e82e98b4b358a8cc7e9ead2
+  # bc250 は FreeCAD 1.1 で作成
+  FREECAD_VERSION: 1.1.4
+  FREECAD_APPIMAGE: FreeCAD_1.1.4-Linux-x86_64-py311.AppImage
+  FREECAD_SHA256: f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434
+  BOSL2_REF: 79d836cc753cc0b9bcca69da973a3a60a9eb6d14
+  NOPSCADLIB_REF: c9baa0ed0faa23e849141c3d8c6728545d6af910
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          # Liberation Sans はラベル文字に使っている。GL 系は PNG 出力と FreeCAD のオフスクリーン起動用
+          sudo apt-get install -y --no-install-recommends \
+            fonts-liberation libegl1 libgl1 libgl1-mesa-dri libopengl0 libglu1-mesa \
+            libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3
+
+      - name: Cache AppImages
+        id: cache-appimages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/appimages
+          key: appimages-${{ env.OPENSCAD_SHA256 }}-${{ env.FREECAD_SHA256 }}
+
+      - name: Download AppImages
+        if: steps.cache-appimages.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/appimages && cd ~/appimages
+          curl -fsSL -o "$OPENSCAD_APPIMAGE" "https://files.openscad.org/snapshots/$OPENSCAD_APPIMAGE"
+          curl -fsSL -o "$FREECAD_APPIMAGE" "https://github.com/FreeCAD/FreeCAD/releases/download/$FREECAD_VERSION/$FREECAD_APPIMAGE"
+
+      - name: Set up OpenSCAD and FreeCAD
+        run: |
+          cd ~/appimages
+          printf '%s  %s\n' "$OPENSCAD_SHA256" "$OPENSCAD_APPIMAGE" "$FREECAD_SHA256" "$FREECAD_APPIMAGE" | sha256sum -c -
+          chmod +x "$OPENSCAD_APPIMAGE" "$FREECAD_APPIMAGE"
+          # FUSE を使わずに展開して中身を直接実行する
+          mkdir -p ~/tools/openscad ~/tools/freecad
+          (cd ~/tools/openscad && ~/appimages/"$OPENSCAD_APPIMAGE" --appimage-extract > /dev/null)
+          (cd ~/tools/freecad && ~/appimages/"$FREECAD_APPIMAGE" --appimage-extract > /dev/null)
+          # FreeCAD の AppRun は QT_QPA_PLATFORM=xcb を強制するので、同じ環境変数を設定して本体を直接呼ぶ
+          root=~/tools/freecad/squashfs-root
+          cat > ~/tools/freecad-offscreen <<EOF
+          #!/bin/sh
+          export PREFIX=$root/usr PYTHONHOME=$root/usr PATH_TO_FREECAD_LIBDIR=$root/usr/lib
+          export FONTCONFIG_FILE=/etc/fonts/fonts.conf FONTCONFIG_PATH=/etc/fonts
+          exec $root/usr/bin/freecad "\$@"
+          EOF
+          chmod +x ~/tools/freecad-offscreen
+          echo "OPENSCAD=$HOME/tools/openscad/squashfs-root/AppRun" >> "$GITHUB_ENV"
+          echo "FREECAD=$HOME/tools/freecad-offscreen" >> "$GITHUB_ENV"
+          ~/tools/openscad/squashfs-root/AppRun --version
+
+      - name: Fetch OpenSCAD libraries
+        run: |
+          lib=~/openscad-libraries
+          for spec in "BOSL2 https://github.com/BelfrySCAD/BOSL2 $BOSL2_REF" \
+                      "NopSCADlib https://github.com/nophead/NopSCADlib $NOPSCADLIB_REF"; do
+            set -- $spec
+            git init -q "$lib/$1"
+            git -C "$lib/$1" fetch -q --depth 1 "$2" "$3"
+            git -C "$lib/$1" checkout -q FETCH_HEAD
+          done
+          echo "OPENSCADPATH=$lib" >> "$GITHUB_ENV"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build site
+        run: uv run site/build.py --out _site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

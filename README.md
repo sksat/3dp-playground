@@ -2,6 +2,8 @@
 
 3Dプリント用のライブラリ・作品置き場。
 
+モデル一覧（サムネイルとブラウザ上の 3D ビューア）: https://sksat.github.io/3dp-playground/
+
 ## OpenSCAD ライブラリ
 
 | ライブラリ | 説明 |
@@ -19,3 +21,25 @@
 | モデル | 説明 |
 |-------|------|
 | [bc250](bc250/) | AMD BC-250 基板 |
+
+## モデル一覧サイト
+
+`main` への push ごとに GitHub Actions（`.github/workflows/pages.yml`）がすべてのモデルをレンダリングし、GitHub Pages に公開する。
+OpenSCAD は `color()` の色を保った 3MF から GLB を、FreeCAD はアセンブリ全体を GLB に書き出して表示する。
+各モデルのページから 3MF（マルチカラー）・STL をダウンロードできる。
+
+手元でビルドする場合:
+
+```bash
+uv run site/build.py --out _site
+uv run python -m http.server -d _site 8000   # http://localhost:8000/
+```
+
+必要なもの:
+
+- OpenSCAD（Manifold 対応版。`--enable=lazy-union` が使える nightly 推奨）と BOSL2・NopSCADlib
+- FreeCAD 1.1（GUI 版。ウィンドウは出さずにオフスクリーンで起動する）
+- 実行ファイルの場所は `OPENSCAD` / `FREECAD` 環境変数か `--openscad` / `--freecad` で指定する。FreeCAD を省くときは `--skip-freecad`
+
+何も描画しない `.scad`（ライブラリ本体）はモデルとして扱わず、ライブラリのソースとして一覧に載せる。
+ビルドに失敗したモデルもページは生成され、ログを確認できる。
