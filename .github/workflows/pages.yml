@@ -97,6 +97,14 @@ jobs:
         with:
           path: _site
 
+      # main では一部のモデルが壊れても残りを公開する (失敗はページに表示される)。
+      # PR では壊れたモデルに気付けるようにチェックを失敗させる
+      - name: Fail on broken models
+        if: github.event_name == 'pull_request'
+        run: |
+          jq -r '.[] | select(.status == "failed") | "::error file=\(.rel)::\(.error)"' _site/build-report.json
+          test "$(jq '[.[] | select(.status == "failed")] | length' _site/build-report.json)" -eq 0
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
