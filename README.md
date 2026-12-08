@@ -13,3 +13,9 @@
 | [gridfinity](gridfinity/) | Gridfinity モジュラー収納システム |
 
 各ライブラリの詳細は `library_name/README.md` を参照。
+
+## FreeCAD モデル
+
+| モデル | 説明 |
+|-------|------|
+| [bc250](bc250/) | AMD BC-250 基板 |
