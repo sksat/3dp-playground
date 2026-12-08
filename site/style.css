@@ -1,0 +1,89 @@
+:root {
+  --fg: #1d2125;
+  --muted: #5c6670;
+  --line: #e3e6ea;
+  --bg: #f6f7f9;
+  --card: #fff;
+  --accent: #2a6fdb;
+  --fail: #c0392b;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  line-height: 1.7;
+}
+body { margin: 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: "JetBrains Mono", "Source Code Pro", ui-monospace, monospace; font-size: 0.85em; }
+
+header.site {
+  display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap;
+  padding: 0.9rem 1.5rem; background: var(--card); border-bottom: 1px solid var(--line);
+}
+header.site a { font-weight: 700; font-size: 1.1rem; color: var(--fg); }
+header.site span { color: var(--muted); font-size: 0.9rem; }
+main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 2rem 1rem; }
+
+h1 { font-size: 1.6rem; margin: 0.5rem 0; }
+h2 { font-size: 1.2rem; margin: 2rem 0 0.5rem; }
+.intro p { color: var(--muted); margin: 0.25rem 0; }
+.warn { color: var(--fail) !important; }
+
+nav.libs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0 0; }
+nav.libs a {
+  padding: 0.15rem 0.7rem; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); font-size: 0.85rem; color: var(--fg);
+}
+
+section.lib { margin-top: 2.5rem; }
+section.lib h2 { border-bottom: 1px solid var(--line); padding-bottom: 0.3rem; }
+.readme { font-size: 0.8rem; font-weight: normal; margin-left: 0.5rem; }
+.libdesc { margin: 0.3rem 0; color: var(--muted); }
+.libsrc { margin: 0.3rem 0; font-size: 0.85rem; color: var(--muted); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.card {
+  display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden; color: var(--fg); transition: box-shadow 0.15s, transform 0.15s;
+}
+.card:hover { text-decoration: none; box-shadow: 0 4px 16px rgb(0 0 0 / 8%); transform: translateY(-2px); }
+.thumb { aspect-ratio: 4 / 3; background: #fff; border-bottom: 1px solid var(--line); }
+.thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.nothumb { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: 0.85rem; }
+.card .body { padding: 0.7rem 0.9rem 0.9rem; }
+.card h3 { font-size: 1rem; margin: 0; display: inline; }
+.card p { margin: 0.3rem 0; font-size: 0.85rem; color: var(--muted); }
+.card code { color: var(--muted); font-size: 0.75rem; word-break: break-all; }
+.badge {
+  display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 4px;
+  font-size: 0.7rem; vertical-align: middle; background: var(--bg); border: 1px solid var(--line);
+}
+.badge.fail { color: #fff; background: var(--fail); border-color: var(--fail); }
+
+.crumbs { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.lead { color: var(--muted); margin: 0.2rem 0 1rem; }
+.viewer { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+/* 白いパーツが多いので背景は灰色寄りにして輪郭を出す */
+model-viewer { width: 100%; height: min(70vh, 640px); background: linear-gradient(#e9edf1, #cfd6dd); }
+.hint { margin: 0; padding: 0.3rem 0.8rem; font-size: 0.75rem; color: var(--muted); border-top: 1px solid var(--line); }
+.viewer-error { padding: 4rem 1rem; text-align: center; color: var(--fail); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.dl {
+  padding: 0.35rem 0.9rem; border-radius: 6px; background: var(--accent); color: #fff; font-size: 0.9rem;
+}
+.dl:hover { text-decoration: none; filter: brightness(1.1); }
+.dl.src { background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; font-size: 0.9rem; }
+dl.facts dt { color: var(--muted); }
+dl.facts dd { margin: 0; }
+.chip {
+  display: inline-block; width: 1.1em; height: 1.1em; margin-right: 0.3em; vertical-align: middle;
+  border: 1px solid rgb(0 0 0 / 25%); border-radius: 3px;
+}
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.8rem 1rem; overflow-x: auto; }
+details.log { margin-top: 1.5rem; }
+details.log summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+details.log pre { max-height: 400px; font-size: 0.75rem; }

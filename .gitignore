@@ -1,3 +1,7 @@
 # Generated files
 *.stl
 *.3mf
+
+# Pages site build output
+_site/
+__pycache__/
