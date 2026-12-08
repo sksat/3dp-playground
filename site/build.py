@@ -571,6 +571,9 @@ def main() -> int:
     out = Path(args.out).resolve()
     if out == REPO or REPO.is_relative_to(out):
         ap.error("--out にリポジトリやその親は指定できません")
+    # 出力先は丸ごと消すので、前回の出力 (build-report.json がある) か空のディレクトリに限る
+    if out.exists() and any(out.iterdir()) and not (out / "build-report.json").exists():
+        ap.error(f"{out} は空でなく、このスクリプトの出力でもないので上書きしません")
     shutil.rmtree(out, ignore_errors=True)
     (out / "models").mkdir(parents=True)
 
