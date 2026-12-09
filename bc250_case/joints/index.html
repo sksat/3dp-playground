@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>床の継ぎ目の比較</title>
+<meta name="claude:search" content="3D プリントのケースの床を 2 つに分けたときの継ぎ目の構造を、9 案並べて比べるページ。各案を 3D で回して見られ、分解のスライダーで組み方を、赤い色でオーバーハングを確かめられる。遊び、追加部品、上下の固定を表で比べる。あり継ぎ、ほぞ差し、蟻溝の差し込み、ダボ、スナップの爪、ジグソー、ボルト締めの比較表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering comparison read before printing a test piece
+   IDEA a test-coupon sheet: each joint is a numbered coupon on the bed, measured
+   PICTURE the coupon itself in 3D, explodable, with overhangs painted red
+   COLOUR white, ink #121212, slate #2e6f8e for the left piece, pale #c9d6dd for the right, red #e3120b for overhangs and fasteners
+   TYPE Source Serif 4 600 for titles, Inter for text
+   LAYOUT laptop: title row, then viewer (wide) beside the variant list and its figures; table below. phone: title, viewer, list, table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mut:light-dark(#4b5560,#9fb0ba);--rule:light-dark(#d9e1e6,#2a3a44);--panel:light-dark(#e3ecf0,#17252d);--slate:#2e6f8e;--red:#e3120b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,4vw,44px)/1.05 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font:600 26px/1.15 "Source Serif 4",Georgia,serif;margin:0 0 12px}
+.lede{max-width:70ch;margin:0;color:var(--mut)}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:20px}
+.view{position:relative;background:var(--panel);border-radius:6px;min-height:420px;overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.load{position:absolute;left:16px;bottom:12px;font-size:13px;color:var(--mut)}
+.ctl{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px}
+.ctl label{display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 10px;border-radius:4px}
+input[type=range]{width:140px;accent-color:var(--slate)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--red)}
+select{font:inherit;font-size:16px;padding:2px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+.key{position:absolute;right:12px;bottom:12px;display:flex;gap:12px;font-size:13px;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 10px;border-radius:4px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.list{display:flex;flex-direction:column;gap:8px}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;text-align:left;background:none;border:1px solid var(--rule);border-radius:6px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.opt:hover{border-color:var(--slate)}
+.opt:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+.opt[aria-pressed=true]{border-color:var(--slate);background:var(--panel)}
+.opt b{font-weight:600}
+.opt .n{font:600 15px "Source Serif 4",serif;color:var(--mut)}
+.opt .pl{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;color:var(--mut)}
+.opt .d{grid-column:2/4;font-size:14px;color:var(--mut)}
+.rec{margin-top:4px;padding:12px;border-left:3px solid var(--red);background:var(--panel);font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:var(--panel)}
+.note{font-size:14px;color:var(--mut);max-width:80ch}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.view{min-height:360px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut)}.stack td.num{text-align:right}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>床の継ぎ目の構造を比べる</h1>
+<p class="lede">BC-250 ケースの底トレーは A1 mini に入れるため 3 つに分けています。その継ぎ目の候補を、床の帯（厚さ 6.5 mm）と壁の一部だけの 60 mm の試験片にして並べました。赤い面は、選んだ向きで刷るとサポートなしでは空中に張る面（オーバーハング）です。分解のスライダーで、それぞれの組む向きに部品が離れます。</p>
+<div class="top">
+ <div class="view" id="view">
+  <div class="ctl">
+   <label for="ex">分解 <input id="ex" type="range" min="0" max="1" step="0.01" value="0.35"></label>
+   <label for="oh"><input id="oh" type="checkbox" checked> オーバーハングを赤く</label>
+   <label for="ori">印刷の向き <select id="ori"><option value="floor">床を下</option><option value="side">壁の外面を下</option></select></label>
+  </div>
+  <div class="key"><span><i class="sw" style="background:#2e6f8e"></i>左（tray_1 側）</span><span><i class="sw" style="background:#c9d6dd"></i>右（tray_2 側）</span><span><i class="sw" style="background:#e3a21a"></i>ネジ・ダボ</span></div>
+  <div class="load" id="load">モデルを読み込んでいます…</div>
+ </div>
+ <div class="list" id="list"></div>
+</div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>9 案の比べ方</h2>
+<div class="scroll"><table class="stack" id="tbl"><thead><tr><th>案</th><th>引き離す向きの遊び</th><th>横の遊び</th><th>オーバーハング（床を下）</th><th>（壁の外面を下）</th><th>足す部品（継ぎ目 1 か所あたり）</th><th>上下に外れるのを止めるもの</th><th>組み方</th></tr></thead><tbody></tbody></table></div>
+<p class="note">遊びは、右の部品を少しずつ動かして左（ダボやネジも左側に含める）に当たるまでの距離をモデルで測った値です（0.05 mm 刻み）。斜面のすき間は 0.25 mm、継ぎ目のすき間は 0.2 mm。ボルトで締める案は継ぎ目を引き寄せるので 0 としています。蟻溝の差し込みの横の遊びは、差し込む向きそのものなので「差す向き」としています。ちぎり（蝶形のキー）は、キーを上下に止めるものがなく抜け落ちるので外しました。45° までの斜面はサポートなしで刷れるものとして、オーバーハングに数えていません。試験片は壁が片側だけですが、実際のケースでは両側の壁に耳を付けます。オーバーハングは、刷る向きで下を向く面のうち、ベッドから 0.3 mm より上にあるものの面積です（部品ごとに置いた向きで計算）。壁の外面を下にすると、重ねあり継ぎの天井の橋はなくなりますが、あり継ぎやジグソーの斜めの側面が、水平に近い下向きの面になって、かえって増えます。実物のトレーでは、壁のハニカムやインサートの穴、縁の向きも一緒に変わるので、刷る向きは継ぎ目以外の形も含めて決めます。</p>
+</div></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const NOTES={
+ through_ears:{d:"貫通あり継ぎで位置を決め、壁の内側の耳を M3 で横に締めて遊びと上下を止める。",parts:"M3 × 16 とナット（両側の壁で 2 組）",hold:"ボルト",how:"右を上から下ろしてから、横からボルトを締める",fix:"締める"},
+ tenon:{d:"左の床の端から出したほぞを、右の床の端のほぞ穴に X 方向から差す。断面は底が平らで両脇が 45°、天井は 5.4 mm の短い橋。縦の M3 ネジ 1 本で抜け止め。",parts:"M3 × 8 皿ネジとナット 1 組",hold:"ほぞ（上下とも）",how:"右を横から差し、上からネジを締める",fix:"ネジで止める"},
+ dowels_ears:{d:"継ぎ目の端面に横穴を開け、M3 ネジの軸 2 本をダボにして位置を合わせる。壁の耳のボルトで締める。横穴は上を尖らせたしずく形。",parts:"M3 の軸 2 本、M3 × 16 とナット（2 組）",hold:"ボルトとダボ",how:"ダボを差して突き合わせ、横からボルトを締める",fix:"締める"},
+ through:{d:"舌も受けも床の厚み全体を上下に貫く。右を上から下ろしてはめる。",parts:"なし",hold:"なし（継ぎ目をまたぐ側板と天板に頼る）",how:"右を上から下ろす",fix:""},
+ slide:{d:"継ぎ目に沿ったレールを、Y 方向（床の幅の向き）に滑らせて差す。レールの上面は継ぎ目から離れるほど高い 45° の斜面で、溝の天井も 45° になり橋がない。抜けるのは差した向きだけなので、端で止める必要がある。実物では両側の壁ごと横から滑らせることになる。",parts:"なし（端の止めが別に要る）",hold:"レール（片側のみ）",how:"右を横（Y）から滑らせる",fix:""},
+ snap:{d:"床の中に横にしなる 2 mm の爪を作り、X 方向から押し込むと、爪の斜面で逃げてから切り欠きにはまる。工具なしで組めるが、横の位置は爪だけで決まるので 1.5 mm ずれうる。",parts:"なし",hold:"なし",how:"右を横から押し込む",fix:""},
+ jigsaw:{d:"あり継ぎの角を丸くした形。角に応力が集まりにくい。",parts:"なし",hold:"なし",how:"右を上から下ろす",fix:""},
+ ears:{d:"突き合わせて、壁の内側の耳をボルトで締めるだけ。位置決めはボルト頼み。",parts:"M3 × 16 とナット（両側の壁で 2 組）",hold:"ボルト",how:"突き合わせて、横からボルトを締める",fix:"締める"},
+ lap:{d:"以前の形。床の下半分に舌、右の床がその上を覆う。覆う部分が橋になり、刷ると垂れる。",parts:"（以前は皿ネジとナット）",hold:"重なり",how:"右を上から下ろす",fix:""}
+};
+const ORDER=["through_ears","tenon","dowels_ears","through","slide","snap","jigsaw","ears","lap"];
+const COL={left:0x2e6f8e,right:0xc9d6dd,bolt:0xe3a21a,nut:0xe3a21a,screw:0xe3a21a,pins:0xe3a21a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const view=document.getElementById("view"),list=document.getElementById("list"),tb=document.querySelector("#tbl tbody"),ld=document.getElementById("load");
+let M={},cur=ORDER[0];
+const ROT={floor:new THREE.Matrix4(),side:new THREE.Matrix4().makeRotationX(-Math.PI/2)};   // side: the wall's outer face (+Y) goes down
+const OH={};                          // overhang area per variant and orientation, from the meshes
+const ohOf=(k,o)=>OH[k]?.[o];
+const mm=(x,k)=>x==null?"差す向き":x===0?"0（"+(NOTES[k]?.fix||"締める")+"）":x.toFixed(2)+" mm";
+function renderLists(){
+ list.innerHTML=ORDER.map((k,i)=>{const v=M[k];return `<button class="opt" type="button" id="o-${k}" aria-pressed="${k===cur}" data-k="${k}"><span class="n">${i+1}</span><b>${esc(v.name)}</b><span class="pl">遊び ${esc(mm(v.play_x,k))}</span><span class="d">${esc(NOTES[k].d)}</span></button>`}).join("")+`<div class="rec">今のところの候補は 1。あり継ぎが位置決めと横ずれを受け、ボルトが継ぎ目を引き寄せて 0.45 mm の遊びと上下の外れを止める。ボルト穴は上を尖らせたしずく形で、橋は残らない。試し刷りで確かめる前の、モデル上の比較。</div>`;
+ tb.innerHTML=ORDER.map((k,i)=>{const v=M[k],n=NOTES[k];return `<tr id="r-${k}" class="${k===cur?"sel":""}"><td data-l="案">${i+1}. ${esc(v.name)}</td><td class="num" data-l="引き離す向きの遊び">${esc(mm(v.play_x,k))}</td><td class="num" data-l="横の遊び">${esc(mm(v.play_y,k))}</td><td class="num" data-l="オーバーハング（床を下）">${fmtA(ohOf(k,"floor"))}</td><td class="num" data-l="オーバーハング（壁を下）">${fmtA(ohOf(k,"side"))}</td><td data-l="足す部品">${esc(n.parts)}</td><td data-l="上下の固定">${esc(n.hold)}</td><td data-l="組み方">${esc(n.how)}</td></tr>`}).join("");
+ for(const b of list.querySelectorAll(".opt"))b.addEventListener("click",()=>pick(b.dataset.k));
+}
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,1,2000);
+cam.position.set(70,-110,80);cam.up.set(0,0,1);
+const ctrls=new THREE.OrbitControls(cam,renderer.domElement);ctrls.target.set(0,5,4);ctrls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,0.9));
+const sun=new THREE.DirectionalLight(0xffffff,0.7);sun.position.set(-60,-90,140);scene.add(sun);
+const bed=new THREE.Mesh(new THREE.PlaneGeometry(140,110),new THREE.MeshBasicMaterial({color:0x9aa8b0,transparent:true,opacity:0.18}));
+bed.position.set(0,2,-3.05);scene.add(bed);
+const cache={};let group=null;let models=null;
+const fmtA=a=>a==null?"…":a<1?"なし":Math.round(a)+" mm²";
+// triangles that face down past 45 deg (normal z < -0.75) and float more than 0.3 mm above the bed, with the part laid down by R
+function hangs(geo,R){
+ const pos=geo.attributes.position,n=pos.count,out=new Uint8Array(n/3);
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),d=new THREE.Vector3(),e=new THREE.Vector3(),f=new THREE.Vector3();
+ let zmin=Infinity;for(let i=0;i<n;i++){a.fromBufferAttribute(pos,i).applyMatrix4(R);zmin=Math.min(zmin,a.z)}
+ let area=0;
+ for(let i=0;i<n;i+=3){
+  a.fromBufferAttribute(pos,i).applyMatrix4(R);b.fromBufferAttribute(pos,i+1).applyMatrix4(R);d.fromBufferAttribute(pos,i+2).applyMatrix4(R);
+  e.subVectors(b,a);f.subVectors(d,a);e.cross(f);const ar=e.length()/2;e.normalize();
+  if(e.z<-0.75&&Math.min(a.z,b.z,d.z)>zmin+0.3){out[i/3]=1;area+=ar}
+ }
+ return{out,area};
+}
+function paint(geo,on,R){
+ const n=geo.attributes.position.count,c=new Float32Array(n*3).fill(1),h=on?hangs(geo,R).out:null;
+ if(h)for(let t=0;t<h.length;t++)if(h[t])for(let j=0;j<3;j++){c[(t*3+j)*3+1]=0.07;c[(t*3+j)*3+2]=0.04}
+ geo.setAttribute("color",new THREE.BufferAttribute(c,3));
+}
+async function measureAll(){
+ for(const k of ORDER){
+  const ps=Object.entries(M[k].parts).filter(([n])=>n==="left"||n==="right"||n==="key");
+  const gs=await Promise.all(ps.map(([n,p])=>load(p.file)));
+  OH[k]={};for(const o of Object.keys(ROT))OH[k][o]=gs.reduce((s,g)=>s+hangs(g,ROT[o]).area,0);
+ }
+ renderLists();
+}
+// models.json holds each part's triangle soup (x, y, z per vertex, mm), converted from the STL files
+function load(file){
+ if(cache[file])return cache[file];
+ const p=models[file];if(!p)return Promise.reject(new Error(file));
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();
+ return cache[file]=Promise.resolve(g);
+}
+async function pick(k){
+ cur=k;renderLists();
+ const v=M[k];ld.textContent="モデルを読み込んでいます…";
+ try{
+  const parts=await Promise.all(Object.entries(v.parts).map(async([n,p])=>[n,await load(p.file)]));
+  if(cur!==k)return;
+  if(group)scene.remove(group);
+  group=new THREE.Group();
+  for(const[n,g]of parts){
+   const geo=g.clone();paint(geo,document.getElementById("oh").checked,ROT[document.getElementById("ori").value]);
+   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:COL[n]??0x888888,vertexColors:true,roughness:0.75,metalness:n==="bolt"||n==="nut"?0.4:0}));
+   m.userData.n=n;group.add(m);
+  }
+  const side=document.getElementById("ori").value==="side";
+  group.rotation.x=side?-Math.PI/2:0;group.position.z=side?28.0-3.05:0;   // the wall face (Y 28) turns to Z -28: lift it onto the bed at Z -3.05
+  scene.add(group);apply();ld.textContent="";
+ }catch(err){ld.textContent="モデルを読み込めませんでした"}
+}
+function apply(){
+ if(!group)return;const t=+document.getElementById("ex").value;
+ for(const m of group.children){const mv=(M[cur].move||{})[m.userData.n]||[0,0,0];m.position.set(mv[0]*t,mv[1]*t,mv[2]*t)}
+}
+document.getElementById("ex").addEventListener("input",apply);
+document.getElementById("oh").addEventListener("change",()=>pick(cur));
+document.getElementById("ori").addEventListener("change",()=>pick(cur));
+const ro=new ResizeObserver(()=>{const W=view.clientWidth,H=view.clientHeight;renderer.setSize(W,H,false);renderer.setPixelRatio(Math.min(devicePixelRatio,2));cam.aspect=W/H;cam.updateProjectionMatrix()});
+ro.observe(view);
+(function loop(){ctrls.update();renderer.render(scene,cam);requestAnimationFrame(loop)})();
+Promise.all([fetch("metrics.json").then(r=>r.json()),fetch("models.json").then(r=>r.json())]).then(([j,m])=>{M=j;models=m;pick(cur);measureAll()}).catch(()=>{ld.textContent="比較データを読み込めませんでした"});
+}
+</script>
+</body>
+</html>
