@@ -11,10 +11,12 @@
 #   Heatsink fans X 47..287, Y 27.6..52.6, Z 4.5..124.5 (exhaust +Y); backplate fan X 165..285, Y -31.5..-6.5.
 #   PSU X 340..480 (rear face against the inside of the end plate), Y -35.5..50.5, Z 5..155, fan toward -Y.
 #
-# Assembly: tray pieces + splice plates -> end plates -> board drops in from above (bracket into the open slot,
+# Assembly: tray pieces slid together at the dovetail seams and screwed -> end plates -> board drops in from above (bracket into the open slot,
 # bracket tab onto the ledge, straight edge onto the floor rail, rear holes onto the floor block) -> PSU onto the
 # cradles, rear screwed to the end plate -> cables -> top plate (clamps catch the board's top edges) -> side
 # panels with the fans.
+import math
+
 import FreeCAD as App
 import Part
 
@@ -33,6 +35,7 @@ P = dict(
     rim_gap=0.3,                 # panels and end plates slide over the rims
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
     psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
+    dovetail_y=(-20.0, 30.0), dovetail_clr=0.25,   # vertex offset; the angled faces end up about 0.2 mm apart
     psu=(340.0, 480.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
 )
 SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
@@ -147,9 +150,6 @@ def build():
             [box(x0, iy0, pz0 - 0.01, x0 + 15.0, py0 - P["psu_clr"], pz0 + 12.0), box(x0, py1 + P["psu_clr"], pz0 - 0.01, x0 + 15.0, iy1, pz0 + 12.0)])
         tray = tray.fuse(cr)
     tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - P["psu_stop_clr"], -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
-    for x in (20.0, ix1 - 20.0):
-        for y in (iy0 + 12.0, iy1 - 12.0):
-            tray = tray.fuse(cyl((x, y, -w - 6.0), 16.0, 6.01, (0, 0, 1)))
     tray = tray.cut(box(-w - 1, 1.5, 6.5, 1.0, 26.5, th + rh + 1)).cut(box(-w - 1, -1.5, 7.0, 1.0, 27.0, th + rh + 1)).fuse(ledge)
     tray = tray.cut([rear_open] + psu_screws)   # opening and the two lower PSU screws are in the low end wall
     parts["tray"] = tray
@@ -188,7 +188,7 @@ def build():
                 parts[key] = parts[key].cut(cyl((xo, y, z), m3, w + 1.01, (ax, 0, 0)))
                 parts[tgt] = parts[tgt].cut(cyl((xi, y, z), ins_d, ins_l, (ax, 0, 0)))
 
-    # ---- split for the bed; tray seams get splice plates under the floor (bolts + nuts) ----
+    # ---- split for the bed ----
     out = {}
     splits = {"tray": P["split_tray"], "top": P["split_top"], "side_fan": P["split_fan"], "side_back": P["split_back"]}
     for key, sp in splits.items():
@@ -198,13 +198,37 @@ def build():
             x0 = sx[i] + (sg if i > 0 else 0.0)
             x1 = sx[i + 1] - (sg if i < 2 else 0.0)
             out[f"{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
-    bolt_y = (-30.0, -12.0, 15.0, 40.0)
+    # floor seams: dovetail tongues on the left piece slide down into sockets in the right piece's lower half;
+    # the right piece's upper half covers each tongue and a countersunk M3 x 6 from above pulls it onto a nut under the
+    # tongue. The joint lives in a floor thickened to Z 4 (fans start at Z 4.5), clear of the board rail.
+    sg = P["seam_gap"] / 2
+    band_z, lap_z = 4.0, 0.5           # top of the thickened floor, top of the tongue layer
+    dc = P["dovetail_clr"]
+    y_bands = ((iy0 + P["rim_gap"], -5.0), (7.0, iy1 - P["rim_gap"]))   # backplate reaches Z 3.7 at Y -4.5..-2
+    def tongue(xs, yc, grow=0.0):
+        pts = [V(xs - 0.5, yc - 5.0 - grow, 0), V(xs + 12.0 + grow, yc - 7.0 - grow, 0),
+               V(xs + 12.0 + grow, yc + 7.0 + grow, 0), V(xs - 0.5, yc + 5.0 + grow, 0)]
+        return Part.Face(Part.makePolygon(pts + [pts[0]]))
     for i, xs in enumerate(P["split_tray"]):
-        plate = box(xs - 18.0, iy0 + 2.0, -w - 3.0, xs + 18.0, iy1 - 2.0, -w)
-        holes = [cyl((xs + dx, y, -w - 4.0), m3, w + 8.0, (0, 0, 1)) for dx in (-10.0, 10.0) for y in bolt_y]
-        out[f"splice_{i + 1}"] = plate.cut(holes)
-        for k in (f"tray_{i + 1}", f"tray_{i + 2}"):
-            out[k] = out[k].cut(holes)
+        left, right = f"tray_{i + 1}", f"tray_{i + 2}"
+        lb = [box(xs - 20.0, y0, -w, xs - sg, y1, band_z) for y0, y1 in y_bands]
+        rb_ = [box(xs + sg, y0, -w, xs + 20.0, y1, band_z) for y0, y1 in y_bands]
+        out[left] = out[left].fuse(lb).removeSplitter()
+        out[right] = out[right].fuse(rb_).removeSplitter()
+        for yc in P["dovetail_y"]:
+            t = tongue(xs, yc).extrude(V(0, 0, lap_z + w))
+            t.translate(V(0, 0, -w))
+            sock = tongue(xs, yc, dc).extrude(V(0, 0, lap_z + w + dc + 0.01))
+            sock.translate(V(0, 0, -w - 0.01))
+            hole = cyl((xs + 7.0, yc, -w - 1.0), m3, band_z + w + 2.0, (0, 0, 1))
+            # countersunk M3 x 6 (ISO 10642): the head ends flush with the floor top, under the fans (Z 4.5)
+            cbore = Part.makeCone(m3 / 2, 3.45, 3.45 - m3 / 2 + 0.01, V(xs + 7.0, yc, band_z - (3.45 - m3 / 2)), V(0, 0, 1))   # 90 deg, head 6.72 mm
+            # M3 nut, 5.5 mm across flats + 0.3 clearance -> 3.35 mm to the corners
+            nut = Part.Face(Part.makePolygon([V(xs + 7.0 + 3.35 * math.cos(math.radians(a_)), yc + 3.35 * math.sin(math.radians(a_)), -w - 0.01)
+                                              for a_ in range(0, 361, 60)])).extrude(V(0, 0, 2.6))
+            out[left] = out[left].fuse(t).cut([hole, nut])
+            out[right] = out[right].cut([sock, hole, cbore])
+        out[left] = out[left].removeSplitter(); out[right] = out[right].removeSplitter()
     out["end_io"] = parts["end_io"].removeSplitter()
     out["end_psu"] = parts["end_psu"].removeSplitter()
     return out
@@ -217,7 +241,7 @@ def fits_a1mini(shape, bed=180.0):
 
 
 COLORS = {"tray": (0.85, 0.85, 0.88), "top": (0.85, 0.85, 0.88), "end": (0.3, 0.3, 0.32),
-          "side": (0.55, 0.6, 0.65), "splice": (0.4, 0.4, 0.42)}
+          "side": (0.55, 0.6, 0.65)}
 
 
 def write_print_parts(out_dir):
