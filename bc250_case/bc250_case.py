@@ -83,20 +83,21 @@ def build():
     rt, rh = P["tray_rim"]; tt, trh = P["top_rim"]
     g = P["rim_gap"]
     # the tray rim stays joined to the tray walls below Z 20 and steps in by rim_gap above, where the panels sit
-    tray_rim = box(ix0, iy0, th - 4.0, ix1, iy1, th).fuse(box(ix0 + g, iy0 + g, th - 0.01, ix1 - g, iy1 - g, th + rh))
-    tray_rim = tray_rim.cut(box(ix0 + rt, iy0 + rt, th - 5.0, ix1 - rt, iy1 - rt, th + rh + 1))
+    # (from the floor up, so it needs no support when the tray prints floor-down)
+    tray_rim = box(ix0, iy0, 0.0, ix1, iy1, th).fuse(box(ix0 + g, iy0 + g, th - 0.01, ix1 - g, iy1 - g, th + rh))
+    tray_rim = tray_rim.cut(box(ix0 + rt, iy0 + rt, -1.0, ix1 - rt, iy1 - rt, th + rh + 1))
     top_rim = box(ix0 + g, iy0 + g, iz1 - trh, ix1 - g, iy1 - g, iz1 + 0.01).cut(box(ix0 + tt, iy0 + tt, iz1 - trh - 1, ix1 - tt, iy1 - tt, iz1 + 1))
     # the tray rim must not hit what sits low: fans (Z >= 4.5) and backplate fan on the sides, PSU cradle lips
-    tray_rim = tray_rim.cut([box(46.0, iy1 - rt - 1, th - 5.0, 288.0, iy1 + 1, th + rh + 1),
-                             box(164.0, iy0 - 1, th - 5.0, 286.0, iy0 + rt + 1, th + rh + 1),
-                             box(px0 - 2.0, iy0 - 1, th - 5.0, ix1 + 1, iy1 + 1, th + rh + 1),     # PSU is 2 mm off the walls
-                             box(ix0 - 1, -2.5, th - 5.0, ix0 + rt + 1, 28.0, th + rh + 1)])    # board and bracket at the I/O end
+    tray_rim = tray_rim.cut([box(46.0, iy1 - rt - 1, -1.0, 288.0, iy1 + 1, th + rh + 1),
+                             box(164.0, iy0 - 1, -1.0, 286.0, iy0 + rt + 1, th + rh + 1),
+                             box(px0 - 2.0, iy0 - 1, -1.0, ix1 + 1, iy1 + 1, th + rh + 1),     # PSU is 2 mm off the walls
+                             box(ix0 - 1, -2.5, -1.0, ix0 + rt + 1, 28.0, th + rh + 1)])    # board and bracket at the I/O end
 
     # ---- I/O end: slot open to the top for the bracket (Y -1..26.5, Z 8..120), tab fold at the bottom ----
     io_slot = box(-w - 1, -1.5, 7.0, 1.0, 27.0, iz1 + 1.0)
     tab_notch = box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)
     # the screw lines up with the hole in the bracket's fold (board x -9.5, 14 mm from the PCB)
-    ledge = box(-w - 15.0, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((-9.5, 14.0, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
+    ledge = box(-w - 12.0, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((-9.5, 14.0, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
     fastener("IUTHeatInsert", "M3", (-9.5, 14.0, 6.5), (0, 0, -1), group="I/O bracket")
     fastener("ISO7045", "M3", (-9.5, 14.0, 8.0), (0, 0, -1), "6", group="I/O bracket")
     parts["end_io"] = parts["end_io"].cut([io_slot, tab_notch])
@@ -134,11 +135,13 @@ def build():
         n = int(r_out / pitch) + 2
         for j in range(-n, n + 1):
             for i in range(-n, n + 1):
-                cx = xc + (i + (0.5 if j % 2 else 0.0)) * pitch
-                cz = zc + j * pitch * math.sqrt(3) / 2
+                # columns run vertically with flat-topped cells: where the guard prints upright (in the tray wall)
+                # the cell sides stand at 60 deg and the tops are short bridges
+                cx = xc + j * pitch * math.sqrt(3) / 2
+                cz = zc + (i + (0.5 if j % 2 else 0.0)) * pitch
                 if math.hypot(cx - xc, cz - zc) > r_out + rc:
                     continue
-                pts = [V(cx + rc * math.sin(math.radians(a_)), y0 - 1.0, cz + rc * math.cos(math.radians(a_))) for a_ in range(0, 361, 60)]
+                pts = [V(cx + rc * math.cos(math.radians(a_)), y0 - 1.0, cz + rc * math.sin(math.radians(a_))) for a_ in range(0, 361, 60)]
                 holes.append(Part.Face(Part.makePolygon(pts)).extrude(V(0, gt + 2.0, 0)))
         g = plate.cut(Part.makeCompound(holes))
         # keep only the honeycomb inside the opening (the 0.8 mm rim overlaps the wall)
