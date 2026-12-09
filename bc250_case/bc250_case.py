@@ -41,6 +41,16 @@ P = dict(
 SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
 
 
+# Every screw, nut and heat-set insert, recorded where its hole is cut: dicts with type/size/length, the position of
+# the head bearing face (screws), the top face (inserts) or the bottom face (nuts), and the direction the part points
+# into the material. place_fasteners() turns them into Fasteners Workbench objects in the assembly.
+FASTENERS = []
+
+
+def fastener(kind, size, pos, direction, length=None, group=""):
+    FASTENERS.append(dict(kind=kind, size=size, length=length, pos=pos, dir=direction, group=group))
+
+
 def box(x0, y0, z0, x1, y1, z1):
     return Part.makeBox(x1 - x0, y1 - y0, z1 - z0, V(x0, y0, z0))
 
@@ -55,6 +65,7 @@ def build():
     px0, px1, py0, py1, pz0, pz1 = P["psu"]
     m3, ins_d, ins_l = P["m3_clear"], P["insert_d"], P["insert_depth"]
     big = 2000.0
+    FASTENERS.clear()
 
     outer = box(ix0 - w, iy0 - w, iz0 - w, ix1 + w, iy1 + w, iz1 + w)
     outer = outer.makeFillet(P["corner_r"], outer.Edges)
@@ -84,16 +95,28 @@ def build():
     # ---- I/O end: slot open to the top for the bracket (Y -1..26.5, Z 8..120), tab fold at the bottom ----
     io_slot = box(-w - 1, -1.5, 7.0, 1.0, 27.0, iz1 + 1.0)
     tab_notch = box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)
-    ledge = box(-w - 15.0, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((-w - 9.5, 14.0, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
+    # the screw lines up with the hole in the bracket's fold (board x -9.5, 14 mm from the PCB)
+    ledge = box(-w - 15.0, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((-9.5, 14.0, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
+    fastener("IUTHeatInsert", "M3", (-9.5, 14.0, 6.5), (0, 0, -1), group="I/O bracket")
+    fastener("ISO7045", "M3", (-9.5, 14.0, 8.0), (0, 0, -1), "6", group="I/O bracket")
     parts["end_io"] = parts["end_io"].cut([io_slot, tab_notch])
 
     # ---- far end: PSU rear opening + 4 screws (ATX rear holes) ----
     rear_open = box(ix1 - 1, py0 + 9.0, pz0 + 9.0, ix1 + w + 1, py1 - 9.0, pz1 - 9.0)   # plate keeps a border for the 4 screws
-    psu_screws = [cyl((ix1 - 1, y, z), m3, w + 2, (1, 0, 0)) for y in (py1 - 6.0, py0 + 6.0) for z in (pz1 - 6.0, pz0 + 6.0)]
+    psu_screws = [cyl((ix1 - 1, y, z), 3.8, w + 2, (1, 0, 0)) for y in (py1 - 6.0, py0 + 6.0) for z in (pz1 - 6.0, pz0 + 6.0)]   # #6-32 clearance
+    for y in (py1 - 6.0, py0 + 6.0):
+        for z in (pz1 - 6.0, pz0 + 6.0):
+            fastener("ASMEB18.6.3.16A", "#6", (ix1 + w, y, z), (-1, 0, 0), "1/4in", group="PSU")
     parts["end_psu"] = parts["end_psu"].cut([rear_open] + psu_screws)
 
     # ---- side panels: fan openings, PSU intake, backplate fan standoffs ----
     s = P["fan_pitch"] / 2
+    def fan_screws(xc, zc, outward, length):
+        # the fans' own #6 thread-forming screws, cutting into the 4.3 mm frame holes
+        for dx in (-s, s):
+            for dz in (-s, s):
+                y_out = iy1 + w if outward > 0 else iy0 - w
+                fastener("ASMEB18.6.3.16A", "#6", (xc + dx, y_out, zc + dz), (0, -outward, 0), length, group="fans")
     def fan_cut(xc, zc, y_face, axis):
         c = [cyl((xc, y_face, zc), P["fan_open"], w + 2, (0, axis, 0))]
         c += [cyl((xc + dx, y_face, zc + dz), P["fan_hole"], w + 2, (0, axis, 0)) for dx in (-s, s) for dz in (-s, s)]
@@ -116,12 +139,15 @@ def build():
         return g.common(cyl((xc, y0 - 0.01, zc), P["fan_open"] + 1.6, gt + 0.02, (0, 1, 0)))   # spokes run 0.8 mm into the wall
     # the fans reach down into the tray wall (Z < 20): openings, screw holes and guards are shared with the tray
     fz = 125.0 - 60.5
+    for xc in (107.0, 227.0):
+        fan_screws(xc, fz, 1, "3/8in")
     low = box(-big, -big, -big, big, big, th)
     fan_side_cuts = fan_cut(107.0, fz, iy1 - 1, 1) + fan_cut(227.0, fz, iy1 - 1, 1)
     fan_side_guards = fan_guard(107.0, fz, iy1 + w, -1).fuse(fan_guard(227.0, fz, iy1 + w, -1))
     parts["side_fan"] = parts["side_fan"].cut(fan_side_cuts).fuse(fan_side_guards.cut(low))
     parts["tray"] = parts["tray"].cut(fan_side_cuts).fuse(fan_side_guards.common(low))
     bfx, bfz = 225.0, 125.0 - 61.0
+    fan_screws(bfx, bfz, -1, "1/2in")                      # through the 6 mm standoffs
     back_cuts = fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((px1 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))]
     back_guard = fan_guard(bfx, bfz, iy0 - w, 1).fuse(fan_guard(px1 - 75.0, 155.0 - 75.0, iy0 - w, 1))   # backplate fan, PSU intake
     sb = parts["side_back"].cut(back_cuts).fuse(back_guard.cut(low))
@@ -142,6 +168,9 @@ def build():
     rail = rail.fuse([box(ix0, t + clr, 2.9, 307.0, 4.0, 5.3), box(ix0, -1.8, 2.9, 307.0, -clr, 5.3)])
     tray = tray.fuse(rail)
     # original rear-bracket holes (board 298.5, y 93.5/103.5 -> Z 31.5/21.5), screws from the heatsink side
+    for z in (125.0 - 93.5, 125.0 - 103.5):
+        fastener("IUTHeatInsert", "M3", (298.5, 0.0, z), (0, -1, 0), group="board")
+        fastener("ISO7045", "M3", (298.5, t, z), (0, -1, 0), "6", group="board")
     rb = box(289.0, -14.0, 0.0, 306.0, -0.01, 38.5).cut(   # backplate returns above Z 39
         [cyl((298.5, 0.5, z), ins_d, ins_l + 0.5, (0, -1, 0)) for z in (125.0 - 93.5, 125.0 - 103.5)])
     tray = tray.fuse(rb)
@@ -166,6 +195,17 @@ def build():
     top = top.cut([box(50.0 + k * 15.0, 8.0, iz1 - 1, 58.0 + k * 15.0, 46.0, iz1 + w + 1) for k in range(16)])
     parts["top"] = top
 
+    # beside the PSU the side panels have no rim to screw into: a rabbet holds their bottom edge instead. The tray
+    # wall keeps its outer half up to Z 20; its inner half stops 6 mm lower and the panel's inner half comes down there.
+    rab_x0, rab_h, half, rc = px0 - 2.0, 6.0, w / 2, 0.2
+    for side in (1, -1):
+        y_in = iy1 if side > 0 else iy0
+        y0, y1 = sorted((y_in, y_in + side * half))
+        parts["tray"] = parts["tray"].cut(box(rab_x0, y0, th - rab_h, ix1, y1, th + 0.01))
+        key = "side_fan" if side > 0 else "side_back"
+        ly0, ly1 = sorted((y_in, y_in + side * (half - rc)))
+        parts[key] = parts[key].fuse(box(rab_x0 + rc, ly0, th - rab_h + rc, ix1 - rc, ly1, th + 0.01))
+
     # ---- screws: panels into the rims, end plates into the rims, inserts in the rims ----
     z_bot, z_top = th + rh / 2, iz1 - trh / 2
     def thru_y(x, z, side):
@@ -177,16 +217,24 @@ def build():
     blocked_bot = {1: (46.0, 288.0), -1: (164.0, 286.0)}      # no tray rim there (fans)
     for key, side in (("side_fan", 1), ("side_back", -1)):
         lo, hi = blocked_bot[side]
-        xs_bot = [x for x in SIDE_SCREW_X if not lo <= x <= hi] + ([30.0, 300.0] if side > 0 else [150.0, 300.0])
+        # no bottom screws beside the PSU (no rim there: the PSU is 2 mm off the walls); a rabbet holds that edge
+        xs_bot = [x for x in SIDE_SCREW_X if not lo <= x <= hi and x < px0 - 2.0] + ([30.0, 300.0] if side > 0 else [150.0, 300.0])
         parts[key] = parts[key].cut([thru_y(x, z_bot, side) for x in xs_bot] + [thru_y(x, z_top, side) for x in SIDE_SCREW_X])
+        for x, z in [(x, z_bot) for x in xs_bot] + [(x, z_top) for x in SIDE_SCREW_X]:
+            fastener("ISO7380-1", "M3", (x, iy1 + w if side > 0 else iy0 - w, z), (0, -side, 0), "8", group="panels")
+            fastener("IUTHeatInsert", "M3", (x, iy1 - P["rim_gap"] if side > 0 else iy0 + P["rim_gap"], z), (0, -side, 0), group="panels")
         parts["tray"] = parts["tray"].cut([ins_y(x, z_bot, side) for x in xs_bot])
         parts["top"] = parts["top"].cut([ins_y(x, z_top, side) for x in SIDE_SCREW_X])
     for key, xo, xi, ax in (("end_io", ix0 - w - 1, ix0 - 0.01, 1), ("end_psu", ix1 + w + 1, ix1 + 0.01, -1)):
         ys = (iy0 + 6.0, iy1 - 6.0) if key == "end_psu" else (iy0 + 15.0, iy1 - 15.0)
         for y in ys:
-            for z, tgt in ((z_bot, "tray"), (z_top, "top")):
+            # the PSU end has no tray rim (PSU 2 mm off the walls); its plate is tied to the tray through the PSU's
+            # four rear screws and the cradles instead
+            for z, tgt in (((z_top, "top"),) if key == "end_psu" else ((z_bot, "tray"), (z_top, "top"))):
                 parts[key] = parts[key].cut(cyl((xo, y, z), m3, w + 1.01, (ax, 0, 0)))
                 parts[tgt] = parts[tgt].cut(cyl((xi, y, z), ins_d, ins_l, (ax, 0, 0)))
+                fastener("ISO7380-1", "M3", (xo + ax, y, z), (ax, 0, 0), "8", group="end plates")
+                fastener("IUTHeatInsert", "M3", ((ix0 if ax > 0 else ix1) + ax * P["rim_gap"], y, z), (ax, 0, 0), group="end plates")
 
     # ---- split for the bed ----
     out = {}
@@ -221,12 +269,14 @@ def build():
             sock = tongue(xs, yc, dc).extrude(V(0, 0, lap_z + w + dc + 0.01))
             sock.translate(V(0, 0, -w - 0.01))
             hole = cyl((xs + 7.0, yc, -w - 1.0), m3, band_z + w + 2.0, (0, 0, 1))
-            # countersunk M3 x 6 (ISO 10642): the head ends flush with the floor top, under the fans (Z 4.5)
+            # countersunk M3 x 6 (ISO 7046): the head ends flush with the floor top, under the fans (Z 4.5)
             cbore = Part.makeCone(m3 / 2, 3.45, 3.45 - m3 / 2 + 0.01, V(xs + 7.0, yc, band_z - (3.45 - m3 / 2)), V(0, 0, 1))   # 90 deg, head 6.72 mm
             # M3 nut, 5.5 mm across flats + 0.3 clearance -> 3.35 mm to the corners
             nut = Part.Face(Part.makePolygon([V(xs + 7.0 + 3.35 * math.cos(math.radians(a_)), yc + 3.35 * math.sin(math.radians(a_)), -w - 0.01)
                                               for a_ in range(0, 361, 60)])).extrude(V(0, 0, 2.6))
             out[left] = out[left].fuse(t).cut([hole, nut])
+            fastener("ISO7046", "M3", (xs + 7.0, yc, band_z), (0, 0, -1), "6", group="floor seams")
+            fastener("ISO4032", "M3", (xs + 7.0, yc, -w), (0, 0, -1), group="floor seams")     # nut body runs +Z from its bottom face
             out[right] = out[right].cut([sock, hole, cbore])
         out[left] = out[left].removeSplitter(); out[right] = out[right].removeSplitter()
     out["end_io"] = parts["end_io"].removeSplitter()
@@ -238,6 +288,43 @@ def fits_a1mini(shape, bed=180.0):
     b = shape.BoundBox
     dims = sorted((b.XLength, b.YLength, b.ZLength))
     return dims[-1] <= bed and dims[-2] <= bed, [round(v, 1) for v in dims]
+
+
+
+def place_fasteners(doc, assembly, group_name="Fasteners"):
+    """Add FASTENERS to the assembly as Fasteners Workbench objects (needs the workbench on FreeCAD's Mod path)."""
+    import FastenersCmd
+    old = doc.getObject(group_name)
+    if old is not None:
+        for g in list(old.Group):              # groups do not own their members: remove them explicitly
+            for o in list(getattr(g, "Group", [])):
+                doc.removeObject(o.Name)
+            doc.removeObject(g.Name)
+        doc.removeObject(old.Name)
+    grp = assembly.newObject("App::DocumentObjectGroup", group_name)
+    sub = {}
+    for f in FASTENERS:
+        if f["group"] not in sub:
+            g = doc.addObject("App::DocumentObjectGroup", f["group"].replace(" ", "_").replace("/", "_"))
+            g.Label = f["group"]
+            grp.addObject(g)
+            sub[f["group"]] = g
+        o = doc.addObject("Part::FeaturePython", f["kind"].replace(".", "_").replace("-", "_"))
+        FastenersCmd.FSScrewObject(o, f["kind"], None)
+        o.Diameter = f["size"]
+        o.recompute()                  # the Length choices depend on the diameter
+        if f["length"] is not None and hasattr(o, "Length"):
+            o.Length = f["length"]
+            o.recompute()
+            if str(o.Length) != f["length"]:
+                raise ValueError(f'{f["kind"]} {f["size"]}: length {f["length"]} not available (got {o.Length})')
+        if App.GuiUp:
+            FastenersCmd.FSViewProviderTree(o.ViewObject)
+        # Fasteners models point their shank (or the insert / nut body) along -Z from the origin
+        o.Placement = App.Placement(V(*f["pos"]), App.Rotation(V(0, 0, -1), V(*f["dir"])))
+        sub[f["group"]].addObject(o)
+    doc.recompute()
+    return len(FASTENERS)
 
 
 COLORS = {"tray": (0.85, 0.85, 0.88), "top": (0.85, 0.85, 0.88), "end": (0.3, 0.3, 0.32),
