@@ -1,6 +1,7 @@
 # Builds the assembly guide as a page (guide/index.html plus the step images) from ASSEMBLY.md, so the page and the
 # Markdown never drift apart. Plain Python, no dependencies: python3 make_assembly_page.py [out_dir]
 import html
+import json
 import os
 import re
 import shutil
@@ -70,7 +71,16 @@ def build(out_dir):
             shutil.copy(os.path.join(HERE, src), os.path.join(out_dir, "steps", name))
             nav.append(f'<a href="#{sid}">{m.group(1)}</a>')
             body.append(f'<section class="step" id="{sid}"><div class="num">{m.group(1)}</div><div class="txt"><h2>{inline(m.group(2))}</h2>{text}</div>'
-                        f'<figure><img src="steps/{html.escape(name)}" alt="{html.escape(alt)}" loading="lazy"></figure></section>')
+                        f'<figure data-step="{int(m.group(1)) - 1}"><div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-v="img">画像</button>'
+                        f'<button type="button" role="tab" aria-selected="false" data-v="3d">3D で見る</button></div>'
+                        f'<img src="steps/{html.escape(name)}" alt="{html.escape(alt)}" loading="lazy"><div class="v3d" hidden></div></figure></section>')
+        elif sid == "tol" and os.path.exists(os.path.join(out_dir, "clearance.json")):
+            fits = json.load(open(os.path.join(out_dir, "clearance.json"), encoding="utf-8"))
+            cards = "".join(f'<figure class="fit"><img src="clearance/{html.escape(f["id"])}.svg" alt="{html.escape(f["title"])} の断面" loading="lazy">'
+                            f'<figcaption><b>{html.escape(f["title"])}</b><span class="clr">{html.escape(f["clearance"])}</span>'
+                            f'<span class="why">{html.escape(f["why"])}。{html.escape(f["plane"])}</span></figcaption></figure>' for f in fits)
+            body.append(f'<section class="plain" id="{sid}"><h2>すき間（公差）</h2><p class="lede2">かみ合う部品を、その場所で切った断面です。灰色がケース、'
+                        f'青がもう一方の部品で、間の白い帯がすき間。左下の赤い線が 1 mm です。</p><div class="fits">{cards}</div></section>')
         else:
             title = inline(m.group(2) if m else s["title"])
             body.append(f'<section class="plain" id="{sid}"><h2>{title}</h2>{text}</section>')
@@ -86,7 +96,7 @@ TEMPLATE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BC-250 ケースの組み立て</title>
-<meta name="claude:search" content="BC-250 と ATX 電源を収める 3D プリントのケースの組み立て手順。14 の手順それぞれに、取り付ける部品を少し離して描いた画像と赤い矢印があり、使うネジの一覧と公差の表も載っている。組み立て説明書、マニュアル。">
+<meta name="claude:search" content="BC-250 と ATX 電源を収める 3D プリントのケースの組み立て手順。14 の手順それぞれに、取り付ける部品を少し離して描いた画像と赤い矢印があり、3D で回して見ることもできる。使うネジの一覧と、すき間を断面で見せる図も載っている。組み立て説明書、マニュアル。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Inter:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -114,7 +124,24 @@ nav a:hover,nav a:focus-visible{border-color:var(--red);color:var(--red);outline
 .step{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.5fr);gap:12px 28px;padding:32px 0;border-bottom:1px solid var(--rule);align-items:start}
 .num{font:800 56px/1 Inter,sans-serif;color:var(--red)}
 .txt p{margin:0 0 10px}
-figure{margin:0;background:#fff;border:1px solid var(--rule);border-radius:8px;padding:10px}
+figure{margin:0;background:#fff;border:1px solid var(--rule);border-radius:8px;padding:10px;position:relative}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{font:inherit;font-size:14px;min-height:36px;padding:0 12px;border:1px solid var(--rule);border-radius:6px;background:#fff;color:#15191c;cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--red);color:var(--red);font-weight:700}
+.tabs button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.v3d{position:relative;height:min(62vh,520px);background:#f4f6f7;border-radius:6px;overflow:hidden}
+.v3d canvas{display:block;width:100%;height:100%}
+.v3d .bar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px;color:#15191c}
+.v3d .bar label{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.9);padding:4px 10px;border-radius:6px}
+.v3d .bar button{font:inherit;font-size:14px;min-height:36px;padding:0 12px;border:1px solid #cfd6db;border-radius:6px;background:#fff;color:#15191c;cursor:pointer}
+.v3d .msg{position:absolute;inset:0;display:grid;place-items:center;color:#56606a;font-size:14px}
+input[type=range]{accent-color:var(--red);width:150px}
+.lede2{color:var(--mut);max-width:70ch}
+.fits{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.fit img{width:100%;height:auto;display:block;border-radius:4px}
+.fit figcaption{display:grid;gap:2px;margin-top:8px;font-size:14px}
+.fit .clr{font:800 18px Inter,sans-serif;color:var(--red)}
+.fit .why{color:#56606a}
 figure img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain}
 ul{padding-left:1.2em;margin:0 0 10px}
 code{font:14px ui-monospace,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
@@ -147,6 +174,124 @@ footer{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;color:var(
     const place = () => { if (mq.matches) s.insertBefore(h, s.querySelector('figure')); else t.insertBefore(h, t.firstChild); };
     mq.addEventListener('change', place); place();
   }
+}
+</script>
+<script>
+{
+// 3D view of each step: the model (model.json, case coordinates in mm, Z up) loads on the first "3D" click
+const LIB = ["https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js",
+             "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"];
+let ready = null, M = null, R = null, cur = -1;
+const load = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
+async function fetchModel(msg) {
+  const r = await fetch("model.json");
+  const rd = r.body.getReader(); const parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; msg.textContent = `モデルを読み込んでいます… ${(n / 1e6).toFixed(1)} MB`; }
+  const b = new Uint8Array(n); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(b));
+}
+const dec = (s, T) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+function init(msg) {
+  if (!ready) ready = (async () => {
+    for (const s of LIB) await load(s);
+    M = await fetchModel(msg);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setClearColor(0xf4f6f7);
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(30, 1, 1, 5000); cam.up.set(0, 0, 1);
+    const ctl = new THREE.OrbitControls(cam, renderer.domElement); ctl.enableDamping = true;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa6af, 0.85));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(-300, -400, 600); scene.add(sun);
+    const meshes = {};
+    for (const [id, o] of Object.entries(M.objects)) {
+      const g = new THREE.BufferGeometry();
+      const p = dec(o.p, Float32Array);
+      g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+      g.setIndex(new THREE.BufferAttribute(dec(o.i, Uint32Array), 1));
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.c, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide }));
+      m.userData = { base: o.o ? p.slice() : null, off: o.o ? dec(o.o, Float32Array) : null };
+      m.visible = false; scene.add(m); meshes[id] = m;
+    }
+    const arrows = new THREE.Group(); scene.add(arrows);
+    R = { renderer, scene, cam, ctl, meshes, arrows, t: 1 };
+    (function loop() { requestAnimationFrame(loop); if (R.host) { ctl.update(); renderer.render(scene, cam); } })();
+  })();
+  return ready;
+}
+const DIRS = { iso: [1, -1, 0.9], iso_low: [1, -1, 0.55], iso_high: [1, -1, 1.3], fan_side: [1, 1, 0.9], inside_back: [1, 1, 0.9], top_tilt: [0.25, -0.55, 1] };
+function show(k, frame) {
+  const st = M.steps;
+  const vis = new Set();
+  const only = st[k].only;
+  if (only) only.forEach(i => vis.add(i));
+  else for (let j = 0; j <= k; j++) st[j].add.forEach(i => vis.add(i));
+  for (let j = 0; j <= k; j++) if (st[j].fast && (!only || j === k)) vis.add(st[j].fast);
+  for (const [id, m] of Object.entries(R.meshes)) m.visible = vis.has(id);
+  cur = k; pose();
+  if (frame) {
+    const box = new THREE.Box3();
+    for (const id of vis) box.expandByObject(R.meshes[id]);
+    const f = st[k].focus;
+    const c = f ? new THREE.Vector3(f[0], f[1], f[2]) : box.getCenter(new THREE.Vector3());
+    const size = f ? f[3] : box.getSize(new THREE.Vector3()).length();
+    const d = new THREE.Vector3(...(DIRS[st[k].view] || DIRS.iso)).normalize();
+    R.ctl.target.copy(c); R.cam.position.copy(c).addScaledVector(d, size * 1.6); R.cam.updateProjectionMatrix();
+  }
+}
+function pose() {
+  const st = M.steps[cur], t = R.t;
+  for (const [id, m] of Object.entries(R.meshes)) m.position.set(0, 0, 0);
+  for (const [id, v] of Object.entries(st.move)) R.meshes[id]?.position.set(v[0] * t, v[1] * t, v[2] * t);
+  for (let j = 0; j < M.steps.length; j++) {
+    const fid = M.steps[j].fast; if (!fid) continue;
+    const m = R.meshes[fid], pa = m.geometry.attributes.position, s = j === cur ? t : 0;
+    for (let i = 0; i < pa.array.length; i++) pa.array[i] = m.userData.base[i] + m.userData.off[i] * s;
+    pa.needsUpdate = true; m.geometry.computeBoundingSphere();
+  }
+  R.arrows.clear();
+  if (t > 0.3) for (const a of st.arrows) {
+    const dir = new THREE.Vector3(a[3], a[4], a[5]); const L = dir.length(); dir.normalize();
+    const h = new THREE.ArrowHelper(dir, new THREE.Vector3(a[0], a[1], a[2]), L, 0xe3120b, Math.min(14, L * 0.4), Math.min(8, L * 0.25));
+    h.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; } o.renderOrder = 10; });
+    R.arrows.add(h);
+  }
+}
+function attach(fig, k) {
+  const host = fig.querySelector(".v3d");
+  if (R.host && R.host !== host) R.host.hidden = true, R.host.closest("figure").querySelector("img").hidden = false,
+    R.host.closest("figure").querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === "img"));
+  R.host = host; host.innerHTML = "";
+  host.append(R.renderer.domElement);
+  const bar = document.createElement("div"); bar.className = "bar";
+  bar.innerHTML = '<label>離す <input type="range" min="0" max="1" step="0.01" value="1"></label><button type="button">視点を戻す</button><span>ドラッグで回転、ホイールかピンチで拡大</span>';
+  host.append(bar);
+  R.t = 1;
+  bar.querySelector("input").addEventListener("input", e => { R.t = +e.target.value; pose(); });
+  bar.querySelector("button").addEventListener("click", () => show(k, true));
+  const fit = () => { const W = host.clientWidth, H = host.clientHeight; R.renderer.setSize(W, H, false); R.cam.aspect = W / H; R.cam.updateProjectionMatrix(); };
+  fit(); new ResizeObserver(fit).observe(host);
+  show(k, true);
+}
+// #v4 opens step 4 in 3D (a link straight to a step's 3D view)
+addEventListener("load", () => {
+  const m = location.hash.match(/^#v([0-9]+)$/);
+  const fig = m && document.querySelector(`figure[data-step="${+m[1] - 1}"]`);
+  if (fig) { fig.scrollIntoView(); fig.querySelector('[data-v="3d"]').click(); }
+});
+for (const fig of document.querySelectorAll("figure[data-step]")) {
+  const k = +fig.dataset.step, img = fig.querySelector("img"), host = fig.querySelector(".v3d");
+  for (const b of fig.querySelectorAll(".tabs button")) b.addEventListener("click", async () => {
+    const three = b.dataset.v === "3d";
+    fig.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+    img.hidden = three; host.hidden = !three;
+    if (!three) { if (R && R.host === host) R.host = null; return; }
+    host.innerHTML = '<div class="msg">モデルを読み込んでいます…</div>';
+    try { await init(host.querySelector(".msg")); attach(fig, k); }
+    catch (e) { host.innerHTML = '<div class="msg">3D モデルを読み込めませんでした</div>'; }
+  });
+}
 }
 </script>
 </body>
