@@ -96,10 +96,12 @@ def build():
     # ---- I/O end: slot open to the top for the bracket (Y -1..26.5, Z 8..120), tab fold at the bottom ----
     io_slot = box(-w - 1, -1.5, 7.0, 1.0, 27.0, iz1 + 1.0)
     tab_notch = box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)
-    # the screw lines up with the hole in the bracket's fold (board x -9.5, 14 mm from the PCB)
-    ledge = box(-w - 12.0, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((-9.5, 14.0, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
-    fastener("IUTHeatInsert", "M3", (-9.5, 14.0, 6.5), (0, 0, -1), group="I/O bracket")
-    fastener("ISO7045", "M3", (-9.5, 14.0, 8.0), (0, 0, -1), "6", group="I/O bracket")
+    # the screw lines up with the hole in the bracket's fold: board x -12.3, 6.7 mm from the PCB's back face (torassk's
+    # board STEP). The ledge stops at -16.5 so tray_1 stays within the A1 mini bed; the fold's tip overhangs it by 1.6 mm.
+    io_hole = (-12.3, 6.7)
+    ledge = box(-w - 13.5, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((*io_hole, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
+    fastener("IUTHeatInsert", "M3", (*io_hole, 6.5), (0, 0, -1), group="I/O bracket")
+    fastener("ISO7045", "M3", (*io_hole, 8.0), (0, 0, -1), "6", group="I/O bracket")
     parts["end_io"] = parts["end_io"].cut([io_slot, tab_notch])
 
     # ---- far end: PSU rear opening + 4 screws (ATX rear holes) ----
@@ -245,6 +247,16 @@ def build():
                 fastener("ISO7380-1", "M3", (xo + ax, y, z), (ax, 0, 0), "8", group="end plates")
                 fastener("IUTHeatInsert", "M3", ((ix0 if ax > 0 else ix1) + ax * P["rim_gap"], y, z), (ax, 0, 0), group="end plates")
 
+    # ---- the I/O end plate's two halves (either side of the bracket slot) belong to the side panels: each panel prints
+    # flat with its half standing up, and the panels close round the bracket from the sides once the board is in ----
+    eb = parts["end_io"].common(box(-big, -big, -big, big, -1.5, big))
+    ef = parts["end_io"].common(box(-big, 27.0, -big, big, big, big))
+    gz0, gz1, gl = th + rh + 0.5, iz1 - trh - 0.5, 4.0     # inside-corner gussets between the rims
+    gusset_b = Part.Face(Part.makePolygon([V(0.0, iy0, gz0), V(gl, iy0, gz0), V(0.0, iy0 + gl, gz0), V(0.0, iy0, gz0)])).extrude(V(0, 0, gz1 - gz0))
+    gusset_f = Part.Face(Part.makePolygon([V(0.0, iy1, gz0), V(gl, iy1, gz0), V(0.0, iy1 - gl, gz0), V(0.0, iy1, gz0)])).extrude(V(0, 0, gz1 - gz0))
+    parts["side_back"] = parts["side_back"].fuse([eb, gusset_b])
+    parts["side_fan"] = parts["side_fan"].fuse([ef, gusset_f])
+
     # ---- split for the bed ----
     out = {}
     splits = {"tray": P["split_tray"], "top": P["split_top"], "side_fan": P["split_fan"], "side_back": P["split_back"]}
@@ -257,9 +269,9 @@ def build():
             out[f"{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
     # floor seams: dovetail tongues on the left piece slide down into sockets in the right piece's lower half;
     # the right piece's upper half covers each tongue and a countersunk M3 x 6 from above pulls it onto a nut under the
-    # tongue. The joint lives in a floor thickened to Z 4 (fans start at Z 4.5), clear of the board rail.
+    # tongue. The joint lives in a floor thickened to Z 3.5 (0.55 mm under the fans), clear of the board rail.
     sg = P["seam_gap"] / 2
-    band_z, lap_z = 4.0, 0.5           # top of the thickened floor, top of the tongue layer
+    band_z, lap_z = 3.5, 0.5           # top of the thickened floor (fan 1 bottom is at Z 4.05), top of the tongue layer
     dc = P["dovetail_clr"]
     y_bands = ((iy0 + P["rim_gap"], -5.0), (7.0, iy1 - P["rim_gap"]))   # backplate reaches Z 3.7 at Y -4.5..-2
     def tongue(xs, yc, grow=0.0):
@@ -288,7 +300,6 @@ def build():
             fastener("ISO4032", "M3", (xs + 7.0, yc, -w), (0, 0, -1), group="floor seams")     # nut body runs +Z from its bottom face
             out[right] = out[right].cut([sock, hole, cbore])
         out[left] = out[left].removeSplitter(); out[right] = out[right].removeSplitter()
-    out["end_io"] = parts["end_io"].removeSplitter()
     out["end_psu"] = parts["end_psu"].removeSplitter()
     return out
 

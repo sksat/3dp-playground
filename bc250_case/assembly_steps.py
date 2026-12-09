@@ -11,15 +11,14 @@ LINKS_FRAME = ["tray_1", "tray_2", "tray_3"]
 STEPS = [
     # (image, links added, fastener groups added, lift of the added parts, view)
     ("01_tray.png", LINKS_FRAME, ["floor seams"], V(0, 0, 0), "viewIsometric"),
-    ("02_end_io.png", ["end_io"], [], V(-60, 0, 0), "viewIsometric"),
-    ("03_board.png", ["BC250"], ["board", "I/O bracket"], V(0, 0, 90), "viewIsometric"),
-    ("04_psu.png", ["ATX_PSU", "end_psu"], ["PSU"], V(70, 0, 0), "viewIsometric"),
-    ("05_harness.png", ["Harness"], [], V(0, 0, 0), "viewIsometric"),
-    ("06_top.png", ["top_1", "top_2", "top_3"], ["end plates"], V(0, 0, 90), "viewIsometric"),
-    ("07_fan_side.png", ["side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2"], ["fans"], V(0, 90, 0), "isometric_from_fan_side"),
-    ("08_back_side.png", ["side_back_1", "side_back_2", "side_back_3", "Fan_backplate"], ["panels"], V(0, -90, 0), "viewIsometric"),
+    ("02_board.png", ["BC250"], ["board", "I/O bracket"], V(0, 0, 90), "viewIsometric"),
+    ("03_psu.png", ["ATX_PSU", "end_psu"], ["PSU"], V(70, 0, 0), "viewIsometric"),
+    ("04_harness.png", ["Harness"], [], V(0, 0, 0), "viewIsometric"),
+    ("05_top.png", ["top_1", "top_2", "top_3"], [], V(0, 0, 90), "viewIsometric"),
+    ("06_fan_side.png", ["side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2"], ["fans"], V(0, 90, 0), "isometric_from_fan_side"),
+    ("07_back_side.png", ["side_back_1", "side_back_2", "side_back_3", "Fan_backplate"], ["panels"], V(0, -90, 0), "viewIsometric"),
 ]
-FAN_GROUP_SPLIT = {"07_fan_side.png": lambda o: o.Placement.Base.y > 0, "08_back_side.png": lambda o: o.Placement.Base.y < 0}
+FAN_GROUP_SPLIT = {"06_fan_side.png": lambda o: o.Placement.Base.y > 0, "07_back_side.png": lambda o: o.Placement.Base.y < 0}
 
 
 def run(doc_name="bc250_case", out_dir=None):
@@ -40,9 +39,12 @@ def run(doc_name="bc250_case", out_dir=None):
         for img, add_links, add_groups, lift, vname in STEPS:
             new_fast = [f for gname in add_groups for f in groups[gname].Group]
             if img in FAN_GROUP_SPLIT:
-                new_fast = [f for f in groups["fans"].Group if FAN_GROUP_SPLIT[img](f)] + (
-                    [f for f in groups["panels"].Group if f.Placement.Base.y < 0] if img == "08_back_side.png" else
-                    [f for f in groups["panels"].Group if f.Placement.Base.y > 0])
+                # each side panel step takes its own side's fan, panel and I/O-end screws
+                on_side = FAN_GROUP_SPLIT[img]
+                new_fast = [f for gname in ("fans", "panels") for f in groups[gname].Group if on_side(f)] + \
+                           [f for f in groups["end plates"].Group if on_side(f) and f.Placement.Base.x < 0]
+            elif img == "05_top.png":
+                new_fast = [f for f in groups["end plates"].Group if f.Placement.Base.x > 0]      # PSU end plate into the top
             for o in list(links.values()) + [f for g in groups.values() for f in g.Group]:
                 o.Placement = App.Placement(saved[o.Name])
             for n, o in links.items():
