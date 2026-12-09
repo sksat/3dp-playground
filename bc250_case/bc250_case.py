@@ -27,8 +27,12 @@ P = dict(
     split_tray=(150.0, 310.0), split_top=(161.0, 320.0),
     split_fan=(167.0, 325.0), split_back=(155.0, 315.0),
     m3_clear=3.4, insert_d=4.2, insert_depth=6.0,
-    fan_hole=4.4, fan_pitch=105.0, fan_open=117.0,
-    pcb_t=1.6, clr=0.3,
+    fan_hole=5.0, fan_pitch=105.0, fan_open=117.0,   # clearance for 5 mm self-tapping fan screws
+    guard_rings=(30.0, 42.0, 54.0), guard_rib=2.0, guard_t=2.4, guard_spokes=4, guard_hub=36.0,   # gaps 10-11 mm, PETG-friendly ribs
+    pcb_t=1.6, clr=0.4,          # PCB slots: walls print vertically (CLAUDE.md: 0.4-0.5 on vertical faces)
+    rim_gap=0.3,                 # panels and end plates slide over the rims
+    seam_gap=0.2,                # between split pieces: size error and elephant's foot
+    psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
     psu=(340.0, 480.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
 )
 SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
@@ -63,13 +67,16 @@ def build():
     parts = {k: shell.common(r) for k, r in reg.items()}
 
     rt, rh = P["tray_rim"]; tt, trh = P["top_rim"]
-    tray_rim = box(ix0, iy0, th - 0.01, ix1, iy1, th + rh).cut(box(ix0 + rt, iy0 + rt, th - 1, ix1 - rt, iy1 - rt, th + rh + 1))
-    top_rim = box(ix0, iy0, iz1 - trh, ix1, iy1, iz1 + 0.01).cut(box(ix0 + tt, iy0 + tt, iz1 - trh - 1, ix1 - tt, iy1 - tt, iz1 + 1))
+    g = P["rim_gap"]
+    # the tray rim stays joined to the tray walls below Z 20 and steps in by rim_gap above, where the panels sit
+    tray_rim = box(ix0, iy0, th - 4.0, ix1, iy1, th).fuse(box(ix0 + g, iy0 + g, th - 0.01, ix1 - g, iy1 - g, th + rh))
+    tray_rim = tray_rim.cut(box(ix0 + rt, iy0 + rt, th - 5.0, ix1 - rt, iy1 - rt, th + rh + 1))
+    top_rim = box(ix0 + g, iy0 + g, iz1 - trh, ix1 - g, iy1 - g, iz1 + 0.01).cut(box(ix0 + tt, iy0 + tt, iz1 - trh - 1, ix1 - tt, iy1 - tt, iz1 + 1))
     # the tray rim must not hit what sits low: fans (Z >= 4.5) and backplate fan on the sides, PSU cradle lips
-    tray_rim = tray_rim.cut([box(46.0, iy1 - rt - 1, th - 1, 288.0, iy1 + 1, th + rh + 1),
-                             box(164.0, iy0 - 1, th - 1, 286.0, iy0 + rt + 1, th + rh + 1),
-                             box(px0 - 2.0, iy0 - 1, th - 1, ix1 + 1, iy1 + 1, th + rh + 1),     # PSU is 2 mm off the walls
-                             box(ix0 - 1, -2.5, th - 1, ix0 + rt + 1, 28.0, th + rh + 1)])    # board and bracket at the I/O end
+    tray_rim = tray_rim.cut([box(46.0, iy1 - rt - 1, th - 5.0, 288.0, iy1 + 1, th + rh + 1),
+                             box(164.0, iy0 - 1, th - 5.0, 286.0, iy0 + rt + 1, th + rh + 1),
+                             box(px0 - 2.0, iy0 - 1, th - 5.0, ix1 + 1, iy1 + 1, th + rh + 1),     # PSU is 2 mm off the walls
+                             box(ix0 - 1, -2.5, th - 5.0, ix0 + rt + 1, 28.0, th + rh + 1)])    # board and bracket at the I/O end
 
     # ---- I/O end: slot open to the top for the bracket (Y -1..26.5, Z 8..120), tab fold at the bottom ----
     io_slot = box(-w - 1, -1.5, 7.0, 1.0, 27.0, iz1 + 1.0)
@@ -88,14 +95,40 @@ def build():
         c = [cyl((xc, y_face, zc), P["fan_open"], w + 2, (0, axis, 0))]
         c += [cyl((xc + dx, y_face, zc + dz), P["fan_hole"], w + 2, (0, axis, 0)) for dx in (-s, s) for dz in (-s, s)]
         return c
+    def fan_guard(xc, zc, y_outer, inward):
+        # finger guard in the opening: concentric rings + spokes, flush with the outer face. Gaps stay under the
+        # 12 mm test finger; the solid centre sits in front of the motor hub, so it costs no airflow.
+        rib, gt = P["guard_rib"], P["guard_t"]
+        y0 = y_outer if inward > 0 else y_outer - gt
+        def ring(r):
+            return cyl((xc, y0, zc), 2 * (r + rib / 2), gt, (0, 1, 0)).cut(cyl((xc, y0 - 1, zc), 2 * (r - rib / 2), gt + 2, (0, 1, 0)))
+        rmax = P["fan_open"] / 2
+        g = cyl((xc, y0, zc), P["guard_hub"], gt, (0, 1, 0))
+        g = g.fuse([ring(r) for r in P["guard_rings"]])
+        for k in range(P["guard_spokes"]):
+            sp = box(-rib / 2, 0.0, 0.0, rib / 2, gt, rmax + 1.0)
+            sp.rotate(V(0, 0, 0), V(0, 1, 0), 360.0 * k / P["guard_spokes"])
+            sp.translate(V(xc, y0, zc))
+            g = g.fuse(sp)
+        return g.common(cyl((xc, y0 - 0.01, zc), P["fan_open"] + 1.6, gt + 0.02, (0, 1, 0)))   # spokes run 0.8 mm into the wall
+    # the fans reach down into the tray wall (Z < 20): openings, screw holes and guards are shared with the tray
     fz = 125.0 - 60.5
-    parts["side_fan"] = parts["side_fan"].cut(fan_cut(107.0, fz, iy1 - 1, 1) + fan_cut(227.0, fz, iy1 - 1, 1))
+    low = box(-big, -big, -big, big, big, th)
+    fan_side_cuts = fan_cut(107.0, fz, iy1 - 1, 1) + fan_cut(227.0, fz, iy1 - 1, 1)
+    fan_side_guards = fan_guard(107.0, fz, iy1 + w, -1).fuse(fan_guard(227.0, fz, iy1 + w, -1))
+    parts["side_fan"] = parts["side_fan"].cut(fan_side_cuts).fuse(fan_side_guards.cut(low))
+    parts["tray"] = parts["tray"].cut(fan_side_cuts).fuse(fan_side_guards.common(low))
     bfx, bfz = 225.0, 125.0 - 61.0
-    sb = parts["side_back"].cut(fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((483.0 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))])
+    back_cuts = fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((483.0 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))]
+    back_guard = fan_guard(bfx, bfz, iy0 - w, 1)
+    sb = parts["side_back"].cut(back_cuts).fuse(back_guard.cut(low))
+    parts["tray"] = parts["tray"].cut(back_cuts).fuse(back_guard.common(low))
     for dx in (-s, s):
         for dz in (-s, s):
             c = (bfx + dx, iy0 - 0.01, bfz + dz)
-            sb = sb.fuse(cyl(c, 9.0, 6.0, (0, 1, 0)).cut(cyl((c[0], iy0 - 1, c[2]), 3.6, 9.0, (0, 1, 0))))
+            boss = cyl(c, 9.0, 6.0, (0, 1, 0)).cut(cyl((c[0], iy0 - 1, c[2]), 3.6, 9.0, (0, 1, 0)))
+            sb = sb.fuse(boss.cut(low))                       # the lower pair stands on the tray wall
+            parts["tray"] = parts["tray"].fuse(boss.common(low))
     parts["side_back"] = sb
 
     # ---- tray: rim, floor rail for the board's straight edge, rear-hole block, PSU cradles, feet, ledge ----
@@ -111,9 +144,9 @@ def build():
     tray = tray.fuse(rb)
     for x0 in (px0 + 2.0, px1 - 17.0):
         cr = box(x0, iy0, 0.0, x0 + 15.0, iy1, pz0).fuse(
-            [box(x0, iy0, pz0 - 0.01, x0 + 15.0, py0 - 0.3, pz0 + 12.0), box(x0, py1 + 0.3, pz0 - 0.01, x0 + 15.0, iy1, pz0 + 12.0)])
+            [box(x0, iy0, pz0 - 0.01, x0 + 15.0, py0 - P["psu_clr"], pz0 + 12.0), box(x0, py1 + P["psu_clr"], pz0 - 0.01, x0 + 15.0, iy1, pz0 + 12.0)])
         tray = tray.fuse(cr)
-    tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - 0.3, -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
+    tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - P["psu_stop_clr"], -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
     for x in (20.0, ix1 - 20.0):
         for y in (iy0 + 12.0, iy1 - 12.0):
             tray = tray.fuse(cyl((x, y, -w - 6.0), 16.0, 6.01, (0, 0, 1)))
@@ -128,7 +161,7 @@ def build():
         return c.cut(box(x0 - 1, -clr, z_edge - 3.1, x1 + 1, t + clr, z_edge + clr))
     # the bracket only fills the I/O slot up to Z 120 (the PCB top edge is at Z 125); the top plate brings a filler
     # down into the rest of the slot once the board is in
-    slot_filler = box(-w, -1.2, 120.3, 0.0, 26.7, iz1 + 0.01)
+    slot_filler = box(-w, -1.5 + clr, 120.3, 0.0, 27.0 - clr, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, clamp(33.0, 38.5, 125.0), clamp(207.5, 223.5, 147.0), slot_filler])
     top = top.cut([box(50.0 + k * 15.0, 8.0, iz1 - 1, 58.0 + k * 15.0, 46.0, iz1 + w + 1) for k in range(16)])
     parts["top"] = top
@@ -161,7 +194,10 @@ def build():
     for key, sp in splits.items():
         sx = (-big,) + sp + (big,)
         for i in range(3):
-            out[f"{key}_{i + 1}"] = parts[key].common(box(sx[i], -big, -big, sx[i + 1], big, big)).removeSplitter()
+            sg = P["seam_gap"] / 2
+            x0 = sx[i] + (sg if i > 0 else 0.0)
+            x1 = sx[i + 1] - (sg if i < 2 else 0.0)
+            out[f"{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
     bolt_y = (-30.0, -12.0, 15.0, 40.0)
     for i, xs in enumerate(P["split_tray"]):
         plate = box(xs - 18.0, iy0 + 2.0, -w - 3.0, xs + 18.0, iy1 - 2.0, -w)
