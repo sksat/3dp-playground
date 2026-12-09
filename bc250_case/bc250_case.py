@@ -35,7 +35,7 @@ P = dict(
     rim_gap=0.3,                 # panels and end plates slide over the rims
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
     psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
-    dovetail_y=(-20.0, 30.0), dovetail_clr=0.25,   # vertex offset; the angled faces end up about 0.2 mm apart
+    dovetail_y=(-20.0, 17.0), dovetail_clr=0.25,   # vertex offset; the angled faces end up about 0.2 mm apart
     psu=(340.0, 480.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
 )
 SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
@@ -149,7 +149,7 @@ def build():
         # keep only the honeycomb inside the opening (the 0.8 mm rim overlaps the wall)
         return g.common(cyl((xc, y0 - 0.01, zc), 2 * r_out, gt + 0.02, (0, 1, 0)))
     # the fans reach down into the tray wall (Z < 20): openings, screw holes and guards are shared with the tray
-    fz = 125.0 - 60.5
+    fz = 125.0 - 60.5          # centred on the heatsink fins (case Z 5.5..123.5)
     for xc in (107.0, 227.0):
         fan_screws(xc, fz, 1, "3/8in")
     low = box(-big, -big, -big, big, big, th)
@@ -157,7 +157,7 @@ def build():
     fan_side_guards = fan_guard(107.0, fz, iy1 + w, -1).fuse(fan_guard(227.0, fz, iy1 + w, -1))
     parts["side_fan"] = parts["side_fan"].cut(fan_side_cuts).fuse(fan_side_guards.cut(low))
     parts["tray"] = parts["tray"].cut(fan_side_cuts).fuse(fan_side_guards.common(low))
-    bfx, bfz = 225.0, 125.0 - 61.0
+    bfx, bfz = 225.0, 125.0 - 61.0     # centred on the backplate (case Z 3.7..124.2)
     fan_screws(bfx, bfz, -1, "1/2in")                      # through the 6 mm standoffs
     back_cuts = fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((px1 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))]
     back_guard = fan_guard(bfx, bfz, iy0 - w, 1).fuse(fan_guard(px1 - 75.0, 155.0 - 75.0, iy0 - w, 1))   # backplate fan, PSU intake
@@ -192,6 +192,12 @@ def build():
     tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - P["psu_stop_clr"], -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
     tray = tray.cut(box(-w - 1, 1.5, 6.5, 1.0, 26.5, th + rh + 1)).cut(box(-w - 1, -1.5, 7.0, 1.0, 27.0, th + rh + 1)).fuse(ledge)
     tray = tray.cut([rear_open] + psu_screws)   # opening and the two lower PSU screws are in the low end wall
+    # raised floor under the fans: their frames sit 4 mm (backplate fan 3.5 mm) above the floor, centred on the heatsink
+    # and backplate; pads 0.1 mm under the frames carry them instead of the screws alone
+    fan_h = 120.9
+    pads = [box(fx - fan_h / 2, 27.55, -0.01, fx + fan_h / 2, iy1, fz - fan_h / 2 - 0.1) for fx in (107.0, 227.0)]
+    pads.append(box(bfx - fan_h / 2, iy0, -0.01, bfx + fan_h / 2, -6.45, bfz - fan_h / 2 - 0.1))
+    tray = tray.fuse(pads)
     parts["tray"] = tray
 
     # ---- top plate: rim, clamps over the board's top edges, intake slots over the heatsink side ----
@@ -269,11 +275,13 @@ def build():
             out[f"{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
     # floor seams: dovetail tongues on the left piece slide down into sockets in the right piece's lower half;
     # the right piece's upper half covers each tongue and a countersunk M3 x 6 from above pulls it onto a nut under the
-    # tongue. The joint lives in a floor thickened to Z 3.5 (0.55 mm under the fans), clear of the board rail.
+    # tongue. The joint lives in a floor thickened to Z 3.5 beside the fans, clear of the board rail.
     sg = P["seam_gap"] / 2
-    band_z, lap_z = 3.5, 0.5           # top of the thickened floor (fan 1 bottom is at Z 4.05), top of the tongue layer
+    band_z, lap_z = 3.5, 0.5           # top of the thickened floor, top of the tongue layer
     dc = P["dovetail_clr"]
-    y_bands = ((iy0 + P["rim_gap"], -5.0), (7.0, iy1 - P["rim_gap"]))   # backplate reaches Z 3.7 at Y -4.5..-2
+    # the bands stay clear of the backplate (Z 3.7 at Y -4.5..-2) and of the fans standing on the floor: heatsink fan
+    # from Y 27.55, backplate fan from X 164.5
+    y_bands = ((iy0 + P["rim_gap"], -5.0), (7.0, 27.0))
     def tongue(xs, yc, grow=0.0):
         pts = [V(xs - 0.5, yc - 5.0 - grow, 0), V(xs + 12.0 + grow, yc - 7.0 - grow, 0),
                V(xs + 12.0 + grow, yc + 7.0 + grow, 0), V(xs - 0.5, yc + 5.0 + grow, 0)]
@@ -281,7 +289,7 @@ def build():
     for i, xs in enumerate(P["split_tray"]):
         left, right = f"tray_{i + 1}", f"tray_{i + 2}"
         lb = [box(xs - 20.0, y0, -w, xs - sg, y1, band_z) for y0, y1 in y_bands]
-        rb_ = [box(xs + sg, y0, -w, xs + 20.0, y1, band_z) for y0, y1 in y_bands]
+        rb_ = [box(xs + sg, y0, -w, xs + 14.0, y1, band_z) for y0, y1 in y_bands]
         out[left] = out[left].fuse(lb).removeSplitter()
         out[right] = out[right].fuse(rb_).removeSplitter()
         for yc in P["dovetail_y"]:

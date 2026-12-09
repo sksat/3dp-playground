@@ -4,6 +4,8 @@ AMD BC-250 と ATX 電源を収めるケース。A1 mini（造形範囲 180 mm�
 
 外形: 486 × 96 × 193 mm
 
+形を決めた理由は [DESIGN.md](DESIGN.md)、組み立て手順は [ASSEMBLY.md](ASSEMBLY.md)。
+
 ## ファイル
 
 | ファイル | 内容 |
