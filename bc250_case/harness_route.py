@@ -73,9 +73,11 @@ def routes():
     z_lo = SHELF_LO + 2 * PITCH + 0.3                       # bundle centre on each shelf
     z_hi = SHELF_HI + 2 * PITCH + 0.3
     assert abs((z_hi - z_lo) - 2 * R_PCIE) < 0.6, (z_lo, z_hi)
-    # it climbs to the lower shelf beyond the shelf's end (X 300), turns over at X 22 past the shelves' other end
-    pcie = [(323, 19, 130), (312, 19, 130), (312, yc, z_lo), (22, yc, z_lo), (22, yc, z_hi), (234, yc, z_hi),
+    # it leaves the PSU's socket (face at X 377) straight for 25 mm, climbs to the lower shelf past the shelf's end
+    # (X 300) with a 20 mm bend, turns over at X 32 past the shelves' other end (X 40) and comes back on the upper one
+    pcie = [(360, 19, 130), (335, 19, 130), (310, yc, z_lo), (32, yc, z_lo), (32, yc, z_hi), (234, yc, z_hi),
             (234, 22, 176), (234, 7.35, 176), (234, 7.35, 163)]
+    pcie_r = [20.0, 20.0, R_PCIE, R_PCIE, R_PCIE, R_PCIE, R_PCIE]
     # fan leads: the slack folds flat on the fan frame (top at Z 124.5), each layer on the one below, under the shelf
     # (lengths close to the usual 300 mm fan lead)
     f1 = [(160, 42, 125), (160, 48, 127.0)] + serp(150, 112, 48, 127.0, 3.6, 3)[1:] + [(122, 41, 127.0), (160, 38, 127.0), (245, 37, 127.0), (255, 37, 128)]   # Y 37-41: inboard of fan 2's folds
@@ -83,7 +85,7 @@ def routes():
     # backplate fan: folds flat on its own frame, then lies across the backplate, the PCB edge (Z 125) and the heatsink
     bp = [(200, -20, 124.5), (198, -25, 127.0)] + serp(190, 100, -25, 127.0, 3.6, 2)[1:] + [(200, -12, 126.8), (200, 20, 126.8), (245, 22, 126.8), (255, 34, 128)]
     sp = [(289.6, 25.6, 142.0), (289.6, 30.0, 140.0), (275.0, 38.0, 133.0), (269.0, 39.0, 131.0)]
-    return {"pcie": (pcie, R_PCIE), "Fan1_lead": (f1, R_FAN), "Fan2_lead": (f2, R_FAN), "Backplate_fan_lead": (bp, R_FAN), "Splitter_lead": (sp, 6.0)}
+    return {"pcie": (pcie, pcie_r), "Fan1_lead": (f1, R_FAN), "Fan2_lead": (f2, R_FAN), "Backplate_fan_lead": (bp, R_FAN), "Splitter_lead": (sp, 6.0)}
 
 
 def build(doc_name="bc250_case"):
@@ -92,7 +94,7 @@ def build(doc_name="bc250_case"):
     hp = next(o for o in hd.Objects if o.TypeId == "App::Part")
     info = {}
     for name, (pts, R) in routes().items():
-        w, probs = filleted(pts, [R] * (len(pts) - 2))
+        w, probs = filleted(pts, R if isinstance(R, list) else [R] * (len(pts) - 2))
         info[name] = (round(w.Length), probs)
         if name == "pcie":
             offs = [V(0, dy, dz) for dy in (-PITCH / 2, PITCH / 2) for dz in (-1.5 * PITCH, -0.5 * PITCH, 0.5 * PITCH, 1.5 * PITCH)]
@@ -101,6 +103,11 @@ def build(doc_name="bc250_case"):
                 o.Shape = tube(w, 1.5, off)
         else:
             hd.getObject(name).Shape = tube(w, FAN_OD / 2)
+    # the plug in the PSU's socket: its back end 1 mm off the PSU's socket face (X 377)
+    pg = hd.getObject("PCIe_plug_PSU")
+    s = pg.Shape.copy()
+    s.translate(V(376.0 - s.BoundBox.XMax, 0, 0))
+    pg.Shape = s
     # the splitter's junction sits on the second fan's frame
     j = hd.getObject("Splitter_junction")
     s = j.Shape.copy()

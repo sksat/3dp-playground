@@ -21,10 +21,10 @@ def both(*fs):
 HS_FAN = lambda p: p.y > 0          # heatsink side (+Y)
 BACK = lambda p: p.y < 0
 LOW = lambda p: p.z < 100
-SEAM1 = lambda p: p.x < 230
-SEAM2 = lambda p: p.x >= 230
-LIFT_FAN_SIDE = {n: V(0, 80, 0) for n in ("side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2")}
-LIFT_BACK_SIDE = {n: V(0, -80, 0) for n in ("side_back_1", "side_back_2", "side_back_3", "Fan_backplate")}
+SEAM1 = lambda p: p.x < 220
+SEAM2 = lambda p: p.x >= 220
+LIFT_FAN_SIDE = {n: V(0, 80, 0) for n in ("side_fan_1", "side_fan_2", "side_fan_3", "side_fan_4", "Fan_1", "Fan_2")}
+LIFT_BACK_SIDE = {n: V(0, -80, 0) for n in ("side_back_1", "side_back_2", "side_back_3", "side_back_4", "Fan_backplate")}
 
 # (image, links added, fasteners added, lift of the new links, how far the new fasteners stand back along their
 #  axis, arrows drawn over the image [(start, vector) in case coordinates],
@@ -33,36 +33,36 @@ STEPS = [
     ("01_tray12.png", ["tray_1", "tray_2"], None, {"tray_2": V(0, 0, 45)}, None,
      [(V(230, -60, 80), V(0, 0, -40))], "iso", None),
     ("02_seam1.png", [], g("floor seams", SEAM1), {}, 18.0,
-     [(V(108, -30, 22), V(26, 0, 0)), (V(108, 47.6, 10), V(26, 0, 0))], "top_tilt", None),
-    ("03_tray3.png", ["tray_3"], g("floor seams", SEAM2), {"tray_3": V(0, 0, 45)}, 18.0,
-     [(V(390, -60, 80), V(0, 0, -40))], "iso", None),
+     [(V(98, -30, 22), V(26, 0, 0)), (V(98, 47.6, 10), V(26, 0, 0))], "top_tilt", None),
+    ("03_tray34.png", ["tray_3", "tray_4"], g("floor seams", SEAM2), {"tray_3": V(0, 0, 45), "tray_4": V(0, 0, 90)}, 18.0,
+     [(V(325, -60, 80), V(0, 0, -40)), (V(440, -60, 125), V(0, 0, -40))], "iso", None),
     ("04_board.png", ["BC250"], None, {"BC250": V(0, 0, 90)}, None,
      [(V(-22, 8, 240), V(0, 0, -50))], "iso", None),
     ("05_board_screws.png", [], both(g("board"), g("I/O bracket")), {}, 25.0,
      [(V(-32, 6.7, 45), V(0, 0, -28)), (V(298.5, 32, 48), V(0, -24, 0))], "iso", None),
     ("06_psu.png", ["ATX_PSU"], None, {"ATX_PSU": V(0, 0, 80)}, None,
-     [(V(505, 8, 250), V(0, 0, -50))], "iso", None),
+     [(V(542, 8, 250), V(0, 0, -50))], "iso", None),
     ("07_psu_screws.png", [], g("PSU", LOW), {}, 25.0,
-     [(V(520, -45, 11), V(-30, 0, 0))], "iso", None),
-    ("08_fans_on_panel.png", ["side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2"], g("fans", HS_FAN),
+     [(V(557, -45, 11), V(-30, 0, 0))], "iso", None),
+    ("08_fans_on_panel.png", ["side_fan_1", "side_fan_2", "side_fan_3", "side_fan_4", "Fan_1", "Fan_2"], g("fans", HS_FAN),
      {"Fan_1": V(0, -45, 0), "Fan_2": V(0, -45, 0)}, 20.0,
      [(V(107, -12, 140), V(0, 35, 0)), (V(227, -12, 140), V(0, 35, 0))], "iso",
-     ["side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2"]),
-    ("09_fan_side.png", [], g("panels", lambda p: HS_FAN(p) and LOW(p) and p.x < 470), LIFT_FAN_SIDE, 20.0,
+     ["side_fan_1", "side_fan_2", "side_fan_3", "side_fan_4", "Fan_1", "Fan_2"]),
+    ("09_fan_side.png", [], g("panels", lambda p: HS_FAN(p) and LOW(p)), LIFT_FAN_SIDE, 20.0,
      [(V(-22, 150, 205), V(0, -50, 0))], "fan_side", None),
     ("10_pcie.png", ["Harness"], None, {}, None, [], "iso", None),
     ("11_fan_leads.png", [], None, {}, None, [], "iso_high", None),
-    ("12_top.png", ["top_1", "top_2", "top_3"], both(g("panels", lambda p: HS_FAN(p) and not LOW(p)), g("PSU", lambda p: not LOW(p))),
-     {"top_1": V(0, 0, 70), "top_2": V(0, 0, 70), "top_3": V(0, 0, 70)}, 20.0,
+    ("12_top.png", ["top_1", "top_2", "top_3", "top_4"], both(g("panels", lambda p: HS_FAN(p) and not LOW(p)), g("PSU", lambda p: not LOW(p))),
+     {"top_1": V(0, 0, 70), "top_2": V(0, 0, 70), "top_3": V(0, 0, 70), "top_4": V(0, 0, 70)}, 20.0,
      [(V(-22, 8, 255), V(0, 0, -45))], "iso", None),
-    ("13_backplate_fan.png", ["side_back_1", "side_back_2", "side_back_3", "Fan_backplate"], g("fans", BACK),
+    ("13_backplate_fan.png", ["side_back_1", "side_back_2", "side_back_3", "side_back_4", "Fan_backplate"], g("fans", BACK),
      {"Fan_backplate": V(0, 45, 0)}, 20.0,
-     [(V(225, 30, 140), V(0, -35, 0))], "inside_back", ["side_back_1", "side_back_2", "side_back_3", "Fan_backplate"]),
+     [(V(225, 30, 140), V(0, -35, 0))], "inside_back", ["side_back_1", "side_back_2", "side_back_3", "side_back_4", "Fan_backplate"]),
     ("14_back_side.png", [], both(g("panels", BACK), g("end plates", BACK)), LIFT_BACK_SIDE,
      20.0, [(V(-22, -150, 205), V(0, 50, 0))], "iso", None),
 ]
 # steps that zoom in on a region: (centre, height of the view in mm)
-FOCUS = {"02_seam1.png": (V(140, 10, 8), 150.0)}
+FOCUS = {"02_seam1.png": (V(130, 10, 8), 150.0)}
 # harness pieces shown in steps 10 and 11 (objects of parts/harness.FCStd, by name prefix)
 HARNESS_STEPS = {"10_pcie.png": ("PCIe_",), "11_fan_leads.png": ("PCIe_", "Fan", "Backplate_fan", "Splitter")}
 
@@ -75,10 +75,13 @@ def draw_arrows(path, segs):
     img = QtGui.QImage(path)
     p = QtGui.QPainter(img)
     p.setRenderHint(QtGui.QPainter.Antialiasing)
-    w = max(6.0, img.width() / 220.0)
+    w = max(5.0, img.width() / 320.0)
     for x0, y0, x1, y1 in segs:
         ang = math.atan2(y1 - y0, x1 - x0)
         head = w * 3.2
+        # keep a visible shaft however small the parts are in the frame
+        if math.hypot(x1 - x0, y1 - y0) < head * 3.5:
+            x0, y0 = x1 - head * 3.5 * math.cos(ang), y1 - head * 3.5 * math.sin(ang)
         bx, by = x1 - head * math.cos(ang), y1 - head * math.sin(ang)
         tri = QtGui.QPolygonF([QtCore.QPointF(x1, y1),
                                QtCore.QPointF(bx + head * 0.6 * math.sin(ang), by - head * 0.6 * math.cos(ang)),

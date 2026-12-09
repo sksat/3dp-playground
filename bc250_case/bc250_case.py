@@ -24,10 +24,12 @@ V = App.Vector
 
 P = dict(
     wall=3.0, corner_r=4.0,
-    ix0=0.0, ix1=480.0, iy0=-37.5, iy1=52.6, iz0=0.0, iz1=187.0,
+    ix0=0.0, ix1=517.0, iy0=-37.5, iy1=52.6, iz0=0.0, iz1=187.0,
     tray_h=20.0, tray_rim=(4.0, 10.0), top_rim=(7.0, 10.0),   # rims (width, height): panel screws sit mid-height, 5 mm from each seam
-    split_tray=(150.0, 310.0), split_top=(161.0, 320.0),
-    split_fan=(167.0, 325.0), split_back=(155.0, 315.0),
+    # four pieces a row: seams clear of the fans, the PSU (no room for seam ears beside it), the PSU intake and the
+    # top's intake slots; every piece within 180 mm including the dovetail tongues and the I/O ledge
+    split_tray=(140.0, 300.0, 350.0), split_top=(136.0, 271.0, 400.0),
+    split_fan=(167.0, 330.0, 420.0), split_back=(155.0, 315.0, 378.0),
     m3_clear=3.4, insert_d=4.2, insert_depth=6.0,
     fan_hole=5.0, fan_pitch=105.0, fan_open=117.0,   # clearance for 5 mm self-tapping fan screws
     shelves=(146.0, 161.0),      # top faces of the cable shelves on the fan-side panel (harness_route.py)
@@ -37,9 +39,10 @@ P = dict(
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
     psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
     dovetail_y=(-15.0, 17.0), dovetail_clr=0.25,   # clear of the back wall ears and the fan pads; flank clearance ~0.2 mm
-    psu=(340.0, 480.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
+    # 70 mm between the board's end (X 307) and the PSU's socket face, so its cables can leave straight and bend gently
+    psu=(377.0, 517.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
 )
-SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
+SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0, 500.0)
 
 
 # Every screw, nut and heat-set insert, recorded where its hole is cut: dicts with type/size/length, the position of
@@ -229,11 +232,32 @@ def build():
         ly0, ly1 = sorted((y_in, y_in + side * (half - rc)))
         parts[key] = parts[key].fuse(box(rab_x0 + rc, ly0, th - rab_h + rc, ix1 - rc, ly1, th + 0.01))
 
+    # ---- extra vents in the side panels, away from the fans: intake towards the heatsink's fin ends (X 47 and 287)
+    # and along the backplate. Same honeycomb as the guards; the panels print flat, so the cells are plain through
+    # holes. Kept 8 mm from screws, rims, the panel seams and the cable shelves ----
+    def vent(x0, x1, z0, z1, y_face):
+        cell, rib = P["guard_cell"], P["guard_rib"]
+        pitch, rc = cell + rib, cell / math.sqrt(3)
+        holes = []
+        j = 0
+        cx = x0 + rc
+        while cx + rc <= x1:
+            cz = z0 + cell / 2 + (pitch / 2 if j % 2 else 0.0)
+            while cz + cell / 2 <= z1:
+                pts = [V(cx + rc * math.cos(math.radians(a_)), y_face - 1.0, cz + rc * math.sin(math.radians(a_))) for a_ in range(0, 361, 60)]
+                holes.append(Part.Face(Part.makePolygon(pts)).extrude(V(0, w + 2.0, 0)))
+                cz += pitch
+            cx += pitch * math.sqrt(3) / 2
+            j += 1
+        return holes
+    parts["side_fan"] = parts["side_fan"].cut(vent(8.0, 40.0, 38.0, 135.0, iy1 - 0.5) + vent(293.0, 318.0, 38.0, 135.0, iy1 - 0.5))
+    parts["side_back"] = parts["side_back"].cut(vent(8.0, 148.0, 38.0, 170.0, iy0 - w - 0.5))
+
     # ---- cable shelves on the fan-side panel: the PCIe lead's slack lies on them (harness_route.py) ----
     # two shelves above the fans (frame top Z 124.5) and under the top rim (Z 177), each with a lip rising at 45 deg
     # away from the panel, so the panel still prints outer face down without support
     for z_top in P["shelves"]:
-        shx0, shx1, shy0 = 30.0, 300.0, iy1 - 12.6
+        shx0, shx1, shy0 = 40.0, 300.0, iy1 - 12.6
         prof = [(iy1 + 0.01, z_top - 2.0), (shy0, z_top - 2.0), (shy0 - 4.0, z_top + 2.0), (shy0 - 2.6, z_top + 3.0),
                 (shy0 + 1.2, z_top), (iy1 + 0.01, z_top)]
         shelf = Part.Face(Part.makePolygon([V(shx0, y_, z_) for y_, z_ in prof] + [V(shx0, prof[0][0], prof[0][1])])).extrude(V(shx1 - shx0, 0, 0))
@@ -251,7 +275,7 @@ def build():
     for key, side in (("side_fan", 1), ("side_back", -1)):
         lo, hi = blocked_bot[side]
         # no bottom screws beside the PSU (no rim there: the PSU is 2 mm off the walls); a rabbet holds that edge
-        xs_bot = [x for x in SIDE_SCREW_X if not lo <= x <= hi and x < px0 - 2.0] + ([30.0, 300.0] if side > 0 else [150.0, 300.0])
+        xs_bot = [x for x in SIDE_SCREW_X if not lo <= x <= hi and x < px0 - 2.0] + ([320.0] if side > 0 else [60.0, 320.0])   # clear of the tray and panel seams
         parts[key] = parts[key].cut([thru_y(x, z_bot, side) for x in xs_bot] + [thru_y(x, z_top, side) for x in SIDE_SCREW_X])
         for x, z in [(x, z_bot) for x in xs_bot] + [(x, z_top) for x in SIDE_SCREW_X]:
             fastener("ISO7380-1", "M3", (x, iy1 + w if side > 0 else iy0 - w, z), (0, -side, 0), "8", group="panels")
@@ -290,10 +314,10 @@ def build():
     splits = {"tray": P["split_tray"], "top": P["split_top"], "side_fan": P["split_fan"], "side_back": P["split_back"]}
     for key, sp in splits.items():
         sx = (-big,) + sp + (big,)
-        for i in range(3):
+        for i in range(len(sp) + 1):
             sg = P["seam_gap"] / 2
             x0 = sx[i] + (sg if i > 0 else 0.0)
-            x1 = sx[i + 1] - (sg if i < 2 else 0.0)
+            x1 = sx[i + 1] - (sg if i < len(sp) else 0.0)
             out[f"{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
     # floor seams: dovetail tongues through the whole floor thickness on the left piece; the right piece is lowered onto
     # them into matching through-sockets. Nothing roofs over a cavity, so both pieces print floor-down without bridges.
