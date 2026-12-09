@@ -37,29 +37,29 @@ STEPS = [
     ("03_tray3.png", ["tray_3"], g("floor seams", SEAM2), {"tray_3": V(0, 0, 45)}, 18.0,
      [(V(390, -60, 80), V(0, 0, -40))], "iso", None),
     ("04_board.png", ["BC250"], None, {"BC250": V(0, 0, 90)}, None,
-     [(V(-45, 8, 240), V(0, 0, -50))], "iso", None),
+     [(V(-22, 8, 240), V(0, 0, -50))], "iso", None),
     ("05_board_screws.png", [], both(g("board"), g("I/O bracket")), {}, 25.0,
      [(V(-32, 6.7, 45), V(0, 0, -28)), (V(298.5, 32, 48), V(0, -24, 0))], "iso", None),
     ("06_psu.png", ["ATX_PSU"], None, {"ATX_PSU": V(0, 0, 80)}, None,
      [(V(505, 8, 250), V(0, 0, -50))], "iso", None),
-    ("07_end_psu.png", ["end_psu"], g("PSU"), {"end_psu": V(50, 0, 0)}, 65.0,
-     [(V(560, -55, 80), V(-45, 0, 0))], "iso", None),
+    ("07_psu_screws.png", [], g("PSU", LOW), {}, 25.0,
+     [(V(520, -45, 11), V(-30, 0, 0))], "iso", None),
     ("08_fans_on_panel.png", ["side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2"], g("fans", HS_FAN),
      {"Fan_1": V(0, -45, 0), "Fan_2": V(0, -45, 0)}, 20.0,
      [(V(107, -12, 140), V(0, 35, 0)), (V(227, -12, 140), V(0, 35, 0))], "iso",
      ["side_fan_1", "side_fan_2", "side_fan_3", "Fan_1", "Fan_2"]),
     ("09_fan_side.png", [], g("panels", lambda p: HS_FAN(p) and LOW(p) and p.x < 470), LIFT_FAN_SIDE, 20.0,
-     [(V(-45, 150, 205), V(0, -50, 0))], "fan_side", None),
+     [(V(-22, 150, 205), V(0, -50, 0))], "fan_side", None),
     ("10_pcie.png", ["Harness"], None, {}, None, [], "iso", None),
     ("11_fan_leads.png", [], None, {}, None, [], "iso_high", None),
-    ("12_top.png", ["top_1", "top_2", "top_3"], g("panels", lambda p: HS_FAN(p) and not LOW(p)),
+    ("12_top.png", ["top_1", "top_2", "top_3"], both(g("panels", lambda p: HS_FAN(p) and not LOW(p)), g("PSU", lambda p: not LOW(p))),
      {"top_1": V(0, 0, 70), "top_2": V(0, 0, 70), "top_3": V(0, 0, 70)}, 20.0,
-     [(V(-45, 8, 255), V(0, 0, -45))], "iso", None),
+     [(V(-22, 8, 255), V(0, 0, -45))], "iso", None),
     ("13_backplate_fan.png", ["side_back_1", "side_back_2", "side_back_3", "Fan_backplate"], g("fans", BACK),
      {"Fan_backplate": V(0, 45, 0)}, 20.0,
      [(V(225, 30, 140), V(0, -35, 0))], "inside_back", ["side_back_1", "side_back_2", "side_back_3", "Fan_backplate"]),
-    ("14_back_side.png", [], both(g("panels", BACK), g("end plates", lambda p: BACK(p) or p.x > 470)), LIFT_BACK_SIDE,
-     20.0, [(V(-45, -150, 205), V(0, 50, 0))], "iso", None),
+    ("14_back_side.png", [], both(g("panels", BACK), g("end plates", BACK)), LIFT_BACK_SIDE,
+     20.0, [(V(-22, -150, 205), V(0, 50, 0))], "iso", None),
 ]
 # steps that zoom in on a region: (centre, height of the view in mm)
 FOCUS = {"02_seam1.png": (V(140, 10, 8), 150.0)}
@@ -121,11 +121,6 @@ def run(doc_name="bc250_case", out_dir=None):
     asm = doc.getObject("Assembly")
     out_dir = out_dir or os.path.join(os.path.dirname(doc.FileName), "images", "steps")
     os.makedirs(out_dir, exist_ok=True)
-    # drop step images this script made earlier under other names (two-digit prefix), never anything else
-    names = {st[0] for st in STEPS}
-    for f in os.listdir(out_dir):
-        if f.endswith(".png") and f[:2].isdigit() and f[2] == "_" and f not in names:
-            os.remove(os.path.join(out_dir, f))
     links = {o.Name: o for o in asm.OutList if o.TypeId == "App::Link"}
     groups = {g_.Label: g_.Group for g_ in doc.getObject("Fasteners").Group}
     fasts = [f for gl in groups.values() for f in gl]

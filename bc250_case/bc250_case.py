@@ -32,7 +32,7 @@ P = dict(
     fan_hole=5.0, fan_pitch=105.0, fan_open=117.0,   # clearance for 5 mm self-tapping fan screws
     shelves=(146.0, 161.0),      # top faces of the cable shelves on the fan-side panel (harness_route.py)
     guard_cell=10.0, guard_rib=1.8, guard_t=2.4,   # honeycomb: 10 mm across flats, about 72 % open
-    pcb_t=1.6, clr=0.4,          # PCB slots: walls print vertically (CLAUDE.md: 0.4-0.5 on vertical faces)
+    pcb_t=1.6, clr=0.4, io_slot_clr=0.3,          # PCB slots: walls print vertically (CLAUDE.md: 0.4-0.5 on vertical faces)
     rim_gap=0.3,                 # panels and end plates slide over the rims
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
     psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
@@ -95,7 +95,10 @@ def build():
                              box(ix0 - 1, -2.5, -1.0, ix0 + rt + 1, 28.0, th + rh + 1)])    # board and bracket at the I/O end
 
     # ---- I/O end: slot open to the top for the bracket (Y -1..26.5, Z 8..120), tab fold at the bottom ----
-    io_slot = box(-w - 1, -1.5, 7.0, 1.0, 27.0, iz1 + 1.0)
+    # the bracket is 27.5 mm wide (Y -1.0..26.5); the board's rail, not the slot, locates it, so the slot only has to
+    # clear it: 0.3 mm a side
+    sy0, sy1 = -1.0 - P["io_slot_clr"], 26.5 + P["io_slot_clr"]
+    io_slot = box(-w - 1, sy0, 7.0, 1.0, sy1, iz1 + 1.0)
     tab_notch = box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)
     # the screw lines up with the hole in the bracket's fold: board x -12.3, 6.7 mm from the PCB's back face (torassk's
     # board STEP). The ledge stops at -16.5 so tray_1 stays within the A1 mini bed; the fold's tip overhangs it by 1.6 mm.
@@ -191,7 +194,7 @@ def build():
             [box(x0, iy0, pz0 - 0.01, x0 + 15.0, py0 - P["psu_clr"], pz0 + 12.0), box(x0, py1 + P["psu_clr"], pz0 - 0.01, x0 + 15.0, iy1, pz0 + 12.0)])
         tray = tray.fuse(cr)
     tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - P["psu_stop_clr"], -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
-    tray = tray.cut(box(-w - 1, 1.5, 6.5, 1.0, 26.5, th + rh + 1)).cut(box(-w - 1, -1.5, 7.0, 1.0, 27.0, th + rh + 1)).fuse(ledge)
+    tray = tray.cut(box(-w - 1, 1.5, 6.5, 1.0, 26.5, th + rh + 1)).cut(box(-w - 1, sy0, 7.0, 1.0, sy1, th + rh + 1)).fuse(ledge)
     tray = tray.cut([rear_open] + psu_screws)   # opening and the two lower PSU screws are in the low end wall
     # raised floor under the fans: their 120 mm frames sit 4.5 mm (backplate fan 4 mm) above the floor, centred on the
     # heatsink and backplate; pads 0.1 mm under the frames carry them instead of the screws alone
@@ -210,7 +213,7 @@ def build():
         return c.cut(box(x0 - 1, -clr, z_edge - 3.1, x1 + 1, t + clr, z_edge + clr))
     # the bracket only fills the I/O slot up to Z 120 (the PCB top edge is at Z 125); the top plate brings a filler
     # down into the rest of the slot once the board is in
-    slot_filler = box(-w, -1.5 + clr, 120.3, 0.0, 27.0 - clr, iz1 + 0.01)
+    slot_filler = box(-w, sy0 + clr, 120.3, 0.0, sy1 - clr, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, clamp(33.0, 38.5, 125.0), clamp(207.5, 223.5, 147.0), slot_filler])
     top = top.cut([box(50.0 + k * 15.0, 8.0, iz1 - 1, 58.0 + k * 15.0, 46.0, iz1 + w + 1) for k in range(16)])
     parts["top"] = top
@@ -230,10 +233,10 @@ def build():
     # two shelves above the fans (frame top Z 124.5) and under the top rim (Z 177), each with a lip rising at 45 deg
     # away from the panel, so the panel still prints outer face down without support
     for z_top in P["shelves"]:
-        sx0, sx1, sy0 = 30.0, 300.0, iy1 - 12.6
-        prof = [(iy1 + 0.01, z_top - 2.0), (sy0, z_top - 2.0), (sy0 - 4.0, z_top + 2.0), (sy0 - 2.6, z_top + 3.0),
-                (sy0 + 1.2, z_top), (iy1 + 0.01, z_top)]
-        shelf = Part.Face(Part.makePolygon([V(sx0, y_, z_) for y_, z_ in prof] + [V(sx0, prof[0][0], prof[0][1])])).extrude(V(sx1 - sx0, 0, 0))
+        shx0, shx1, shy0 = 30.0, 300.0, iy1 - 12.6
+        prof = [(iy1 + 0.01, z_top - 2.0), (shy0, z_top - 2.0), (shy0 - 4.0, z_top + 2.0), (shy0 - 2.6, z_top + 3.0),
+                (shy0 + 1.2, z_top), (iy1 + 0.01, z_top)]
+        shelf = Part.Face(Part.makePolygon([V(shx0, y_, z_) for y_, z_ in prof] + [V(shx0, prof[0][0], prof[0][1])])).extrude(V(shx1 - shx0, 0, 0))
         parts["side_fan"] = parts["side_fan"].fuse(shelf)
 
     # ---- screws: panels into the rims, end plates into the rims, inserts in the rims ----
@@ -255,26 +258,32 @@ def build():
             fastener("IUTHeatInsert", "M3", (x, iy1 - P["rim_gap"] if side > 0 else iy0 + P["rim_gap"], z), (0, -side, 0), group="panels")
         parts["tray"] = parts["tray"].cut([ins_y(x, z_bot, side) for x in xs_bot])
         parts["top"] = parts["top"].cut([ins_y(x, z_top, side) for x in SIDE_SCREW_X])
-    for key, xo, xi, ax in (("end_io", ix0 - w - 1, ix0 - 0.01, 1), ("end_psu", ix1 + w + 1, ix1 + 0.01, -1)):
-        ys = (iy0 + 6.0, iy1 - 6.0) if key == "end_psu" else (iy0 + 15.0, iy1 - 15.0)
-        for y in ys:
-            # the PSU end has no tray rim (PSU 2 mm off the walls); its plate is tied to the tray through the PSU's
-            # four rear screws and the cradles instead
-            for z, tgt in (((z_top, "top"),) if key == "end_psu" else ((z_bot, "tray"), (z_top, "top"))):
-                parts[key] = parts[key].cut(cyl((xo, y, z), m3, w + 1.01, (ax, 0, 0)))
-                parts[tgt] = parts[tgt].cut(cyl((xi, y, z), ins_d, ins_l, (ax, 0, 0)))
-                fastener("ISO7380-1", "M3", (xo + ax, y, z), (ax, 0, 0), "8", group="end plates")
-                fastener("IUTHeatInsert", "M3", ((ix0 if ax > 0 else ix1) + ax * P["rim_gap"], y, z), (ax, 0, 0), group="end plates")
+    # the I/O end's halves screw into the tray and top rims through their end faces
+    xo, xi = ix0 - w - 1, ix0 - 0.01
+    for y in (iy0 + 15.0, iy1 - 15.0):
+        for z, tgt in ((z_bot, "tray"), (z_top, "top")):
+            parts["end_io"] = parts["end_io"].cut(cyl((xo, y, z), m3, w + 1.01, (1, 0, 0)))
+            parts[tgt] = parts[tgt].cut(cyl((xi, y, z), ins_d, ins_l, (1, 0, 0)))
+            fastener("ISO7380-1", "M3", (xo + 1, y, z), (1, 0, 0), "8", group="end plates")
+            fastener("IUTHeatInsert", "M3", (ix0 + P["rim_gap"], y, z), (1, 0, 0), group="end plates")
 
     # ---- the I/O end plate's two halves (either side of the bracket slot) belong to the side panels: each panel prints
     # flat with its half standing up, and the panels close round the bracket from the sides once the board is in ----
-    eb = parts["end_io"].common(box(-big, -big, -big, big, -1.5, big))
-    ef = parts["end_io"].common(box(-big, 27.0, -big, big, big, big))
+    eb = parts["end_io"].common(box(-big, -big, -big, big, sy0, big))
+    ef = parts["end_io"].common(box(-big, sy1, -big, big, big, big))
     gz0, gz1, gl = th + rh + 0.5, iz1 - trh - 0.5, 4.0     # inside-corner gussets between the rims
     gusset_b = Part.Face(Part.makePolygon([V(0.0, iy0, gz0), V(gl, iy0, gz0), V(0.0, iy0 + gl, gz0), V(0.0, iy0, gz0)])).extrude(V(0, 0, gz1 - gz0))
     gusset_f = Part.Face(Part.makePolygon([V(0.0, iy1, gz0), V(gl, iy1, gz0), V(0.0, iy1 - gl, gz0), V(0.0, iy1, gz0)])).extrude(V(0, 0, gz1 - gz0))
     parts["side_back"] = parts["side_back"].fuse([eb, gusset_b])
     parts["side_fan"] = parts["side_fan"].fuse([ef, gusset_f])
+
+    # ---- the PSU end plate is a frame round the PSU's rear: its two uprights belong to the side panels (standing up
+    # when they print flat, like the I/O end), the bar over the window hangs from the top plate. Nothing bridges the
+    # window. The PSU's lower rear screws go through the tray's end wall, the upper ones through the top's bar ----
+    zs, sg2 = pz1 - 9.0, P["seam_gap"] / 2
+    parts["top"] = parts["top"].fuse(parts["end_psu"].common(box(-big, -big, zs + sg2, big, big, big)))
+    parts["side_back"] = parts["side_back"].fuse(parts["end_psu"].common(box(-big, -big, -big, big, 0.0, zs - sg2)))
+    parts["side_fan"] = parts["side_fan"].fuse(parts["end_psu"].common(box(-big, 0.0, -big, big, big, zs - sg2)))
 
     # ---- split for the bed ----
     out = {}
@@ -347,7 +356,6 @@ def build():
             fastener("ISO7380-1", "M3", (xs - 8.0, yb, zb), (1, 0, 0), "16", group="floor seams")
             fastener("ISO4032", "M3", (xs + 5.6, yb, zb), (-1, 0, 0), group="floor seams")
         out[left] = out[left].removeSplitter(); out[right] = out[right].removeSplitter()
-    out["end_psu"] = parts["end_psu"].removeSplitter()
     return out
 
 
