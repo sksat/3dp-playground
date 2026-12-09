@@ -30,7 +30,7 @@ P = dict(
     split_fan=(167.0, 325.0), split_back=(155.0, 315.0),
     m3_clear=3.4, insert_d=4.2, insert_depth=6.0,
     fan_hole=5.0, fan_pitch=105.0, fan_open=117.0,   # clearance for 5 mm self-tapping fan screws
-    guard_rings=(30.0, 42.0, 54.0), guard_rib=2.0, guard_t=2.4, guard_spokes=4, guard_hub=36.0,   # gaps 10-11 mm, PETG-friendly ribs
+    guard_cell=10.0, guard_rib=1.8, guard_t=2.4,   # honeycomb: 10 mm across flats, about 72 % open
     pcb_t=1.6, clr=0.4,          # PCB slots: walls print vertically (CLAUDE.md: 0.4-0.5 on vertical faces)
     rim_gap=0.3,                 # panels and end plates slide over the rims
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
@@ -122,21 +122,27 @@ def build():
         c += [cyl((xc + dx, y_face, zc + dz), P["fan_hole"], w + 2, (0, axis, 0)) for dx in (-s, s) for dz in (-s, s)]
         return c
     def fan_guard(xc, zc, y_outer, inward):
-        # finger guard in the opening: concentric rings + spokes, flush with the outer face. Gaps stay under the
-        # 12 mm test finger; the solid centre sits in front of the motor hub, so it costs no airflow.
-        rib, gt = P["guard_rib"], P["guard_t"]
+        # finger guard in the opening: a honeycomb flush with the outer face. 10 mm hexagons stay under the 12 mm
+        # test finger; straight ribs print cleanly in PETG. The plate reaches 0.8 mm into the wall around it.
+        cell, rib, gt = P["guard_cell"], P["guard_rib"], P["guard_t"]
         y0 = y_outer if inward > 0 else y_outer - gt
-        def ring(r):
-            return cyl((xc, y0, zc), 2 * (r + rib / 2), gt, (0, 1, 0)).cut(cyl((xc, y0 - 1, zc), 2 * (r - rib / 2), gt + 2, (0, 1, 0)))
-        rmax = P["fan_open"] / 2
-        g = cyl((xc, y0, zc), P["guard_hub"], gt, (0, 1, 0))
-        g = g.fuse([ring(r) for r in P["guard_rings"]])
-        for k in range(P["guard_spokes"]):
-            sp = box(-rib / 2, 0.0, 0.0, rib / 2, gt, rmax + 1.0)
-            sp.rotate(V(0, 0, 0), V(0, 1, 0), 360.0 * k / P["guard_spokes"])
-            sp.translate(V(xc, y0, zc))
-            g = g.fuse(sp)
-        return g.common(cyl((xc, y0 - 0.01, zc), P["fan_open"] + 1.6, gt + 0.02, (0, 1, 0)))   # spokes run 0.8 mm into the wall
+        r_out = P["fan_open"] / 2 + 0.8
+        plate = cyl((xc, y0, zc), 2 * r_out, gt, (0, 1, 0))
+        pitch = cell + rib
+        rc = cell / math.sqrt(3)              # hexagon corner radius from its flat-to-flat size
+        holes = []
+        n = int(r_out / pitch) + 2
+        for j in range(-n, n + 1):
+            for i in range(-n, n + 1):
+                cx = xc + (i + (0.5 if j % 2 else 0.0)) * pitch
+                cz = zc + j * pitch * math.sqrt(3) / 2
+                if math.hypot(cx - xc, cz - zc) > r_out + rc:
+                    continue
+                pts = [V(cx + rc * math.sin(math.radians(a_)), y0 - 1.0, cz + rc * math.cos(math.radians(a_))) for a_ in range(0, 361, 60)]
+                holes.append(Part.Face(Part.makePolygon(pts)).extrude(V(0, gt + 2.0, 0)))
+        g = plate.cut(Part.makeCompound(holes))
+        # keep only the honeycomb inside the opening (the 0.8 mm rim overlaps the wall)
+        return g.common(cyl((xc, y0 - 0.01, zc), 2 * r_out, gt + 0.02, (0, 1, 0)))
     # the fans reach down into the tray wall (Z < 20): openings, screw holes and guards are shared with the tray
     fz = 125.0 - 60.5
     for xc in (107.0, 227.0):
