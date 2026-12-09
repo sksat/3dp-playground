@@ -25,11 +25,12 @@ V = App.Vector
 P = dict(
     wall=3.0, corner_r=4.0,
     ix0=0.0, ix1=480.0, iy0=-37.5, iy1=52.6, iz0=0.0, iz1=187.0,
-    tray_h=20.0, tray_rim=(4.0, 10.0), top_rim=(7.0, 4.0),
+    tray_h=20.0, tray_rim=(4.0, 10.0), top_rim=(7.0, 10.0),   # rims (width, height): panel screws sit mid-height, 5 mm from each seam
     split_tray=(150.0, 310.0), split_top=(161.0, 320.0),
     split_fan=(167.0, 325.0), split_back=(155.0, 315.0),
     m3_clear=3.4, insert_d=4.2, insert_depth=6.0,
     fan_hole=5.0, fan_pitch=105.0, fan_open=117.0,   # clearance for 5 mm self-tapping fan screws
+    shelves=(146.0, 161.0),      # top faces of the cable shelves on the fan-side panel (harness_route.py)
     guard_cell=10.0, guard_rib=1.8, guard_t=2.4,   # honeycomb: 10 mm across flats, about 72 % open
     pcb_t=1.6, clr=0.4,          # PCB slots: walls print vertically (CLAUDE.md: 0.4-0.5 on vertical faces)
     rim_gap=0.3,                 # panels and end plates slide over the rims
@@ -225,6 +226,16 @@ def build():
         ly0, ly1 = sorted((y_in, y_in + side * (half - rc)))
         parts[key] = parts[key].fuse(box(rab_x0 + rc, ly0, th - rab_h + rc, ix1 - rc, ly1, th + 0.01))
 
+    # ---- cable shelves on the fan-side panel: the PCIe lead's slack lies on them (harness_route.py) ----
+    # two shelves above the fans (frame top Z 124.5) and under the top rim (Z 177), each with a lip rising at 45 deg
+    # away from the panel, so the panel still prints outer face down without support
+    for z_top in P["shelves"]:
+        sx0, sx1, sy0 = 30.0, 300.0, iy1 - 12.6
+        prof = [(iy1 + 0.01, z_top - 2.0), (sy0, z_top - 2.0), (sy0 - 4.0, z_top + 2.0), (sy0 - 2.6, z_top + 3.0),
+                (sy0 + 1.2, z_top), (iy1 + 0.01, z_top)]
+        shelf = Part.Face(Part.makePolygon([V(sx0, y_, z_) for y_, z_ in prof] + [V(sx0, prof[0][0], prof[0][1])])).extrude(V(sx1 - sx0, 0, 0))
+        parts["side_fan"] = parts["side_fan"].fuse(shelf)
+
     # ---- screws: panels into the rims, end plates into the rims, inserts in the rims ----
     z_bot, z_top = th + rh / 2, iz1 - trh / 2
     def thru_y(x, z, side):
@@ -318,7 +329,9 @@ def build():
                 Part.Face(Part.makePolygon([V(xs - 9.0, yb - 1.2, zb + 1.2), V(xs - 9.0, yb, zb + 2.4), V(xs - 9.0, yb + 1.2, zb + 1.2),
                                             V(xs - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
             if under_fan:
-                head_p = box(xs - 12.0, yb - 3.2, zb - 3.0, xs - 8.0, yb + 3.2, 10.0)
+                # the head pocket is an open-top channel as long as the bolt (16 + 3 mm head): lay the bolt in it and
+                # push it along into the hole
+                head_p = box(xs - 8.0 - 19.5, yb - 3.2, zb - 3.0, xs - 8.0, yb + 3.2, 10.0)
                 nut_p = box(xs + 5.6, yb - 3.05, zb - 3.3, xs + 8.4, yb + 3.05, 10.0)    # 5.5 mm flats + 0.3, upright
                 out[left] = out[left].cut([hole, head_p])
                 out[right] = out[right].cut([hole, nut_p])
