@@ -1,4 +1,4 @@
-# BC-250 case: board upside down (power tab on top), PSU at the far end with its rear on the end plate.
+# BC-250 case: board standing on its straight long edge with the power tab at the top, PSU at the far end with its rear on the end plate.
 # Frame (bottom tray, end plates, top plate) + side panels, split for an A1 mini (180 mm cube).
 # Run as a FreeCAD macro (or exec it in the Python console): write_print_parts() rebuilds print/*.FCStd,
 # which bc250_case.FCStd links. build() alone returns {part name: shape} in case coordinates.
@@ -126,7 +126,7 @@ def build():
         # back jaw only in the 2 mm gap between PCB and backplate (Y -2..0)
         c = box(x0, -1.8, z_edge - 3.0, x1, 5.0, iz1 + 0.01).fuse(box(x0, -6.0, z_edge + 2.0, x1, 5.0, iz1 + 0.01))
         return c.cut(box(x0 - 1, -clr, z_edge - 3.1, x1 + 1, t + clr, z_edge + clr))
-    # the bracket only fills the I/O slot up to Z 120 (board is upside down); the top plate brings a filler
+    # the bracket only fills the I/O slot up to Z 120 (the PCB top edge is at Z 125); the top plate brings a filler
     # down into the rest of the slot once the board is in
     slot_filler = box(-w, -1.2, 120.3, 0.0, 26.7, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, clamp(33.0, 38.5, 125.0), clamp(207.5, 223.5, 147.0), slot_filler])
