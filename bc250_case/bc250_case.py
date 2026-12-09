@@ -119,8 +119,8 @@ def build():
     parts["side_fan"] = parts["side_fan"].cut(fan_side_cuts).fuse(fan_side_guards.cut(low))
     parts["tray"] = parts["tray"].cut(fan_side_cuts).fuse(fan_side_guards.common(low))
     bfx, bfz = 225.0, 125.0 - 61.0
-    back_cuts = fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((483.0 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))]
-    back_guard = fan_guard(bfx, bfz, iy0 - w, 1)
+    back_cuts = fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((px1 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))]
+    back_guard = fan_guard(bfx, bfz, iy0 - w, 1).fuse(fan_guard(px1 - 75.0, 155.0 - 75.0, iy0 - w, 1))   # backplate fan, PSU intake
     sb = parts["side_back"].cut(back_cuts).fuse(back_guard.cut(low))
     parts["tray"] = parts["tray"].cut(back_cuts).fuse(back_guard.common(low))
     for dx in (-s, s):
