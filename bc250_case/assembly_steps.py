@@ -7,6 +7,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 V = App.Vector
+RENDER_W = 3200      # render width in pixels whatever the size of the FreeCAD view
 
 
 # fastener filters: groups as place_fasteners() names them, positions in case coordinates
@@ -159,13 +160,16 @@ def run(doc_name="bc250_case", out_dir=None):
             doc.recompute()
             set_view(view, vname, FOCUS.get(img))
             # save at the view's own size so the projected arrow ends land on the right pixels (y runs up there)
+            # render at the view's aspect, RENDER_W wide (same aspect, so the projection is unchanged and the projected
+            # arrow ends just scale); the parts fill only part of the frame, and the crop keeps the detail
             W, H = view.getSize()
+            SCALE = max(2.0, RENDER_W / W)
             path = os.path.join(out_dir, img)
-            view.saveImage(path, W, H, "White")
+            view.saveImage(path, int(W * SCALE), int(H * SCALE), "White")
             segs = []
             for p, d in arrows:
                 a, b = view.getPointOnViewport(p), view.getPointOnViewport(p + d)
-                segs.append((a[0], H - a[1], b[0], H - b[1]))
+                segs.append((a[0] * SCALE, (H - a[1]) * SCALE, b[0] * SCALE, (H - b[1]) * SCALE))
             if segs:
                 draw_arrows(path, segs)
             shown |= set(add)
