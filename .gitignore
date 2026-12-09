@@ -7,3 +7,4 @@ _site/
 __pycache__/
 *.FCBak
 bc250_case/quote/
+bc250_case/joints/*.stl

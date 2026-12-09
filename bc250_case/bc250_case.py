@@ -35,7 +35,7 @@ P = dict(
     rim_gap=0.3,                 # panels and end plates slide over the rims
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
     psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
-    dovetail_y=(-20.0, 17.0), dovetail_clr=0.25,   # vertex offset; the angled faces end up about 0.2 mm apart
+    dovetail_y=(-15.0, 17.0), dovetail_clr=0.25,   # clear of the back wall ears and the fan pads; flank clearance ~0.2 mm
     psu=(340.0, 480.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
 )
 SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
@@ -192,11 +192,13 @@ def build():
     tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - P["psu_stop_clr"], -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
     tray = tray.cut(box(-w - 1, 1.5, 6.5, 1.0, 26.5, th + rh + 1)).cut(box(-w - 1, -1.5, 7.0, 1.0, 27.0, th + rh + 1)).fuse(ledge)
     tray = tray.cut([rear_open] + psu_screws)   # opening and the two lower PSU screws are in the low end wall
-    # raised floor under the fans: their frames sit 4 mm (backplate fan 3.5 mm) above the floor, centred on the heatsink
-    # and backplate; pads 0.1 mm under the frames carry them instead of the screws alone
-    fan_h = 120.9
-    pads = [box(fx - fan_h / 2, 27.55, -0.01, fx + fan_h / 2, iy1, fz - fan_h / 2 - 0.1) for fx in (107.0, 227.0)]
-    pads.append(box(bfx - fan_h / 2, iy0, -0.01, bfx + fan_h / 2, -6.45, bfz - fan_h / 2 - 0.1))
+    # raised floor under the fans: their 120 mm frames sit 4.5 mm (backplate fan 4 mm) above the floor, centred on the
+    # heatsink and backplate; pads 0.1 mm under the frames carry them instead of the screws alone
+    half = 60.0
+    pads = [box(fx - half, 27.55, -0.01, fx + half, iy1, fz - half - 0.1) for fx in (107.0, 227.0)]
+    pads.append(box(bfx - half, iy0, -0.01, bfx + half, -6.45, bfz - half - 0.1))
+    # the fan model's frame has a 0.5 mm cable-exit bump in the middle of its lower edge: relieve the pads there
+    pads = [p_.cut(box(p_.BoundBox.Center.x - 8.0, -big, p_.BoundBox.ZMax - 0.6, p_.BoundBox.Center.x + 8.0, big, big)) for p_ in pads]
     tray = tray.fuse(pads)
     parts["tray"] = tray
 
@@ -273,18 +275,21 @@ def build():
             x0 = sx[i] + (sg if i > 0 else 0.0)
             x1 = sx[i + 1] - (sg if i < 2 else 0.0)
             out[f"{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
-    # floor seams: dovetail tongues on the left piece slide down into sockets in the right piece's lower half;
-    # the right piece's upper half covers each tongue and a countersunk M3 x 6 from above pulls it onto a nut under the
-    # tongue. The joint lives in a floor thickened to Z 3.5 beside the fans, clear of the board rail.
+    # floor seams: dovetail tongues through the whole floor thickness on the left piece; the right piece is lowered onto
+    # them into matching through-sockets. Nothing roofs over a cavity, so both pieces print floor-down without bridges.
+    # The joint takes the pull and the shear across the seam; the side panels and the top, split elsewhere and screwed
+    # to both rims, keep the pieces from parting vertically. The floor is thickened to Z 3.5 around the joint, clear of
+    # the board rail and the fan pads.
     sg = P["seam_gap"] / 2
-    band_z, lap_z = 3.5, 0.5           # top of the thickened floor, top of the tongue layer
+    band_z = 3.5                       # top of the thickened floor
     dc = P["dovetail_clr"]
-    # the bands stay clear of the backplate (Z 3.7 at Y -4.5..-2) and of the fans standing on the floor: heatsink fan
-    # from Y 27.55, backplate fan from X 164.5
+    # the bands stay clear of the backplate (Z 3.7 at Y -4.5..-2) and of the fan pads: heatsink fans from Y 27.55,
+    # backplate fan from X 164.5
     y_bands = ((iy0 + P["rim_gap"], -5.0), (7.0, 27.0))
     def tongue(xs, yc, grow=0.0):
-        pts = [V(xs - 0.5, yc - 5.0 - grow, 0), V(xs + 12.0 + grow, yc - 7.0 - grow, 0),
-               V(xs + 12.0 + grow, yc + 7.0 + grow, 0), V(xs - 0.5, yc + 5.0 + grow, 0)]
+        # flanks flare about 22 deg: the 0.25 mm flank clearance then lets the seam open about 0.6 mm before they bear
+        pts = [V(xs - 0.5, yc - 3.5 - grow, 0), V(xs + 12.0 + grow, yc - 8.5 - grow, 0),
+               V(xs + 12.0 + grow, yc + 8.5 + grow, 0), V(xs - 0.5, yc + 3.5 + grow, 0)]
         return Part.Face(Part.makePolygon(pts + [pts[0]]))
     for i, xs in enumerate(P["split_tray"]):
         left, right = f"tray_{i + 1}", f"tray_{i + 2}"
@@ -293,20 +298,41 @@ def build():
         out[left] = out[left].fuse(lb).removeSplitter()
         out[right] = out[right].fuse(rb_).removeSplitter()
         for yc in P["dovetail_y"]:
-            t = tongue(xs, yc).extrude(V(0, 0, lap_z + w))
+            t = tongue(xs, yc).extrude(V(0, 0, band_z + w))
             t.translate(V(0, 0, -w))
-            sock = tongue(xs, yc, dc).extrude(V(0, 0, lap_z + w + dc + 0.01))
-            sock.translate(V(0, 0, -w - 0.01))
-            hole = cyl((xs + 7.0, yc, -w - 1.0), m3, band_z + w + 2.0, (0, 0, 1))
-            # countersunk M3 x 6 (ISO 7046): the head ends flush with the floor top, under the fans (Z 4.5)
-            cbore = Part.makeCone(m3 / 2, 3.45, 3.45 - m3 / 2 + 0.01, V(xs + 7.0, yc, band_z - (3.45 - m3 / 2)), V(0, 0, 1))   # 90 deg, head 6.72 mm
-            # M3 nut, 5.5 mm across flats + 0.3 clearance -> 3.35 mm to the corners
-            nut = Part.Face(Part.makePolygon([V(xs + 7.0 + 3.35 * math.cos(math.radians(a_)), yc + 3.35 * math.sin(math.radians(a_)), -w - 0.01)
-                                              for a_ in range(0, 361, 60)])).extrude(V(0, 0, 2.6))
-            out[left] = out[left].fuse(t).cut([hole, nut])
-            fastener("ISO7046", "M3", (xs + 7.0, yc, band_z), (0, 0, -1), "6", group="floor seams")
-            fastener("ISO4032", "M3", (xs + 7.0, yc, -w), (0, 0, -1), group="floor seams")     # nut body runs +Z from its bottom face
-            out[right] = out[right].cut([sock, hole, cbore])
+            sock = tongue(xs, yc, dc).extrude(V(0, 0, band_z + w + 2.0))
+            sock.translate(V(0, 0, -w - 1.0))
+            out[left] = out[left].fuse(t)
+            out[right] = out[right].cut(sock)
+        # the dovetails locate the seam; an M3 x 16 across each side pulls it shut and stops the pieces parting
+        # vertically. Where the wall is free, ears stand on its inside face; where the heatsink fan stands against the
+        # wall, the bolt runs through the fan pad instead, its head and nut in pockets open to the top (the fans go in
+        # later). Both bolt holes have a teardrop top so they print without a bridge.
+        for side in (1, -1):
+            y_wall = iy1 if side > 0 else iy0
+            under_fan = side > 0 and 46.5 < xs < 287.5
+            # bolt axis 7.5 mm in from the wall (5 mm in the fan pad): the head and a hex key clear the 4 mm rim
+            yb = y_wall - side * (5.0 if under_fan else 7.5)
+            zb = (-w + 4.4) / 2 if under_fan else 11.0             # mid-height of the pad, or of the ear
+            hole = cyl((xs - 9.0, yb, zb), m3, 18.0, (1, 0, 0)).fuse(
+                Part.Face(Part.makePolygon([V(xs - 9.0, yb - 1.2, zb + 1.2), V(xs - 9.0, yb, zb + 2.4), V(xs - 9.0, yb + 1.2, zb + 1.2),
+                                            V(xs - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
+            if under_fan:
+                head_p = box(xs - 12.0, yb - 3.2, zb - 3.0, xs - 8.0, yb + 3.2, 10.0)
+                nut_p = box(xs + 5.6, yb - 3.05, zb - 3.3, xs + 8.4, yb + 3.05, 10.0)    # 5.5 mm flats + 0.3, upright
+                out[left] = out[left].cut([hole, head_p])
+                out[right] = out[right].cut([hole, nut_p])
+            else:
+                y0, y1 = sorted((y_wall, y_wall - side * 12.0))
+                le = box(xs - 8.0, y0, band_z - 0.01, xs - sg, y1, 18.0)
+                re_ = box(xs + sg, y0, band_z - 0.01, xs + 8.0, y1, 18.0)
+                r_ = 3.35
+                nut_p = Part.Face(Part.makePolygon([V(xs + 5.6, yb + r_ * math.cos(math.radians(a_)), zb + r_ * math.sin(math.radians(a_)))
+                                                    for a_ in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
+                out[left] = out[left].fuse(le).cut(hole)
+                out[right] = out[right].fuse(re_).cut([hole, nut_p])
+            fastener("ISO7380-1", "M3", (xs - 8.0, yb, zb), (1, 0, 0), "16", group="floor seams")
+            fastener("ISO4032", "M3", (xs + 5.6, yb, zb), (-1, 0, 0), group="floor seams")
         out[left] = out[left].removeSplitter(); out[right] = out[right].removeSplitter()
     out["end_psu"] = parts["end_psu"].removeSplitter()
     return out

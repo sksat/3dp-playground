@@ -1,0 +1,335 @@
+{
+ "through_ears": {
+  "name": "貫通あり継ぎ＋壁の耳ボルト",
+  "parts": {
+   "left": {
+    "file": "through_ears_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "through_ears_right.stl",
+    "overhang_mm2": 16.1,
+    "valid": true,
+    "solids": 1
+   },
+   "bolt": {
+    "file": "through_ears_bolt.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   },
+   "nut": {
+    "file": "through_ears_nut.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.0,
+  "play_y": 0.2,
+  "move": {
+   "right": [
+    0,
+    0,
+    28
+   ],
+   "bolt": [
+    -26,
+    0,
+    0
+   ],
+   "nut": [
+    16,
+    0,
+    0
+   ]
+  }
+ },
+ "tenon": {
+  "name": "ほぞ差し＋縦ネジ",
+  "parts": {
+   "left": {
+    "file": "tenon_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "tenon_right.stl",
+    "overhang_mm2": 62.0,
+    "valid": true,
+    "solids": 1
+   },
+   "screw": {
+    "file": "tenon_screw.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   },
+   "nut": {
+    "file": "tenon_nut.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.3,
+  "play_y": 0.15,
+  "move": {
+   "right": [
+    26,
+    0,
+    0
+   ],
+   "screw": [
+    0,
+    0,
+    30
+   ],
+   "nut": [
+    0,
+    0,
+    -14
+   ]
+  }
+ },
+ "dowels_ears": {
+  "name": "ダボ＋壁の耳ボルト",
+  "parts": {
+   "left": {
+    "file": "dowels_ears_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "dowels_ears_right.stl",
+    "overhang_mm2": 16.1,
+    "valid": true,
+    "solids": 1
+   },
+   "pins": {
+    "file": "dowels_ears_pins.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 2
+   },
+   "bolt": {
+    "file": "dowels_ears_bolt.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   },
+   "nut": {
+    "file": "dowels_ears_nut.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.0,
+  "play_y": 0.15,
+  "move": {
+   "right": [
+    26,
+    0,
+    0
+   ],
+   "pins": [
+    8,
+    0,
+    0
+   ],
+   "bolt": [
+    -26,
+    0,
+    0
+   ],
+   "nut": [
+    16,
+    0,
+    0
+   ]
+  }
+ },
+ "through": {
+  "name": "貫通あり継ぎ",
+  "parts": {
+   "left": {
+    "file": "through_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "through_right.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.45,
+  "play_y": 0.2,
+  "move": {
+   "right": [
+    0,
+    0,
+    28
+   ]
+  }
+ },
+ "slide": {
+  "name": "蟻溝の差し込み",
+  "parts": {
+   "left": {
+    "file": "slide_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "slide_right.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.05,
+  "play_y": null,
+  "move": {
+   "right": [
+    0,
+    -60,
+    0
+   ]
+  }
+ },
+ "snap": {
+  "name": "スナップの爪",
+  "parts": {
+   "left": {
+    "file": "snap_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "snap_right.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.25,
+  "play_y": 1.55,
+  "move": {
+   "right": [
+    26,
+    0,
+    0
+   ]
+  }
+ },
+ "jigsaw": {
+  "name": "ジグソー（丸いこぶ）",
+  "parts": {
+   "left": {
+    "file": "jigsaw_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "jigsaw_right.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.35,
+  "play_y": 0.3,
+  "move": {
+   "right": [
+    0,
+    0,
+    28
+   ]
+  }
+ },
+ "ears": {
+  "name": "壁の耳ボルトだけ",
+  "parts": {
+   "left": {
+    "file": "ears_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "ears_right.stl",
+    "overhang_mm2": 16.1,
+    "valid": true,
+    "solids": 1
+   },
+   "bolt": {
+    "file": "ears_bolt.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   },
+   "nut": {
+    "file": "ears_nut.stl",
+    "overhang_mm2": null,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.0,
+  "play_y": 0.2,
+  "move": {
+   "right": [
+    0,
+    0,
+    28
+   ],
+   "bolt": [
+    -26,
+    0,
+    0
+   ],
+   "nut": [
+    16,
+    0,
+    0
+   ]
+  }
+ },
+ "lap": {
+  "name": "重ねあり継ぎ（以前の形）",
+  "parts": {
+   "left": {
+    "file": "lap_left.stl",
+    "overhang_mm2": 0.0,
+    "valid": true,
+    "solids": 1
+   },
+   "right": {
+    "file": "lap_right.stl",
+    "overhang_mm2": 154.7,
+    "valid": true,
+    "solids": 1
+   }
+  },
+  "play_x": 0.45,
+  "play_y": 0.2,
+  "move": {
+   "right": [
+    0,
+    0,
+    28
+   ]
+  }
+ }
+}
