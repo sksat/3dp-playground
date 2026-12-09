@@ -1,0 +1,211 @@
+# BC-250 case: board upside down (power tab on top), PSU at the far end with its rear on the end plate.
+# Frame (bottom tray, end plates, top plate) + side panels, split for an A1 mini (180 mm cube).
+# Run as a FreeCAD macro (or exec it in the Python console): write_print_parts() rebuilds print/*.FCStd,
+# which bc250_case.FCStd links. build() alone returns {part name: shape} in case coordinates.
+#
+# Case coordinates (same as bc250_case.FCStd, the assembly):
+#   X: length, 0 = inside face of the I/O end; Y: across, heatsink/fan side is +Y; Z: up, 0 = inside floor.
+# Contents:
+#   PCB Y 0..1.6; straight edge (board y=122) at Z 3, main top edge Z 125 over X 0..207, power tab up to Z 147.
+#   Heatsink Y 1.6..27.6, Z 5.5..123.5; backplate Y -4.5..-2.
+#   Heatsink fans X 47..287, Y 27.6..52.6, Z 4.5..124.5 (exhaust +Y); backplate fan X 165..285, Y -31.5..-6.5.
+#   PSU X 340..480 (rear face against the inside of the end plate), Y -35.5..50.5, Z 5..155, fan toward -Y.
+#
+# Assembly: tray pieces + splice plates -> end plates -> board drops in from above (bracket into the open slot,
+# bracket tab onto the ledge, straight edge onto the floor rail, rear holes onto the floor block) -> PSU onto the
+# cradles, rear screwed to the end plate -> cables -> top plate (clamps catch the board's top edges) -> side
+# panels with the fans.
+import FreeCAD as App
+import Part
+
+V = App.Vector
+
+P = dict(
+    wall=3.0, corner_r=4.0,
+    ix0=0.0, ix1=480.0, iy0=-37.5, iy1=52.6, iz0=0.0, iz1=187.0,
+    tray_h=20.0, tray_rim=(4.0, 10.0), top_rim=(7.0, 4.0),
+    split_tray=(150.0, 310.0), split_top=(161.0, 320.0),
+    split_fan=(167.0, 325.0), split_back=(155.0, 315.0),
+    m3_clear=3.4, insert_d=4.2, insert_depth=6.0,
+    fan_hole=4.4, fan_pitch=105.0, fan_open=117.0,
+    pcb_t=1.6, clr=0.3,
+    psu=(340.0, 480.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
+)
+SIDE_SCREW_X = (20.0, 120.0, 200.0, 290.0, 360.0, 450.0)
+
+
+def box(x0, y0, z0, x1, y1, z1):
+    return Part.makeBox(x1 - x0, y1 - y0, z1 - z0, V(x0, y0, z0))
+
+
+def cyl(c, d, h, axis):
+    return Part.makeCylinder(d / 2, h, V(*c), V(*axis))
+
+
+def build():
+    w = P["wall"]; th = P["tray_h"]; t = P["pcb_t"]; clr = P["clr"]
+    ix0, ix1, iy0, iy1, iz0, iz1 = (P[k] for k in ("ix0", "ix1", "iy0", "iy1", "iz0", "iz1"))
+    px0, px1, py0, py1, pz0, pz1 = P["psu"]
+    m3, ins_d, ins_l = P["m3_clear"], P["insert_d"], P["insert_depth"]
+    big = 2000.0
+
+    outer = box(ix0 - w, iy0 - w, iz0 - w, ix1 + w, iy1 + w, iz1 + w)
+    outer = outer.makeFillet(P["corner_r"], outer.Edges)
+    shell = outer.cut(box(ix0, iy0, iz0, ix1, iy1, iz1))
+    reg = {
+        "tray": box(-big, -big, -big, big, big, th),
+        "top": box(-big, -big, iz1, big, big, big),
+        "end_io": box(-big, iy0 - w - 1, th, ix0, iy1 + w + 1, iz1),
+        "end_psu": box(ix1, iy0 - w - 1, th, big, iy1 + w + 1, iz1),
+        "side_fan": box(ix0, iy1, th, ix1, big, iz1),
+        "side_back": box(ix0, -big, th, ix1, iy0, iz1),
+    }
+    parts = {k: shell.common(r) for k, r in reg.items()}
+
+    rt, rh = P["tray_rim"]; tt, trh = P["top_rim"]
+    tray_rim = box(ix0, iy0, th - 0.01, ix1, iy1, th + rh).cut(box(ix0 + rt, iy0 + rt, th - 1, ix1 - rt, iy1 - rt, th + rh + 1))
+    top_rim = box(ix0, iy0, iz1 - trh, ix1, iy1, iz1 + 0.01).cut(box(ix0 + tt, iy0 + tt, iz1 - trh - 1, ix1 - tt, iy1 - tt, iz1 + 1))
+    # the tray rim must not hit what sits low: fans (Z >= 4.5) and backplate fan on the sides, PSU cradle lips
+    tray_rim = tray_rim.cut([box(46.0, iy1 - rt - 1, th - 1, 288.0, iy1 + 1, th + rh + 1),
+                             box(164.0, iy0 - 1, th - 1, 286.0, iy0 + rt + 1, th + rh + 1),
+                             box(px0 - 2.0, iy0 - 1, th - 1, ix1 + 1, iy1 + 1, th + rh + 1),     # PSU is 2 mm off the walls
+                             box(ix0 - 1, -2.5, th - 1, ix0 + rt + 1, 28.0, th + rh + 1)])    # board and bracket at the I/O end
+
+    # ---- I/O end: slot open to the top for the bracket (Y -1..26.5, Z 8..120), tab fold at the bottom ----
+    io_slot = box(-w - 1, -1.5, 7.0, 1.0, 27.0, iz1 + 1.0)
+    tab_notch = box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)
+    ledge = box(-w - 15.0, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((-w - 9.5, 14.0, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
+    parts["end_io"] = parts["end_io"].cut([io_slot, tab_notch])
+
+    # ---- far end: PSU rear opening + 4 screws (ATX rear holes) ----
+    rear_open = box(ix1 - 1, py0 + 9.0, pz0 + 9.0, ix1 + w + 1, py1 - 9.0, pz1 - 9.0)   # plate keeps a border for the 4 screws
+    psu_screws = [cyl((ix1 - 1, y, z), m3, w + 2, (1, 0, 0)) for y in (py1 - 6.0, py0 + 6.0) for z in (pz1 - 6.0, pz0 + 6.0)]
+    parts["end_psu"] = parts["end_psu"].cut([rear_open] + psu_screws)
+
+    # ---- side panels: fan openings, PSU intake, backplate fan standoffs ----
+    s = P["fan_pitch"] / 2
+    def fan_cut(xc, zc, y_face, axis):
+        c = [cyl((xc, y_face, zc), P["fan_open"], w + 2, (0, axis, 0))]
+        c += [cyl((xc + dx, y_face, zc + dz), P["fan_hole"], w + 2, (0, axis, 0)) for dx in (-s, s) for dz in (-s, s)]
+        return c
+    fz = 125.0 - 60.5
+    parts["side_fan"] = parts["side_fan"].cut(fan_cut(107.0, fz, iy1 - 1, 1) + fan_cut(227.0, fz, iy1 - 1, 1))
+    bfx, bfz = 225.0, 125.0 - 61.0
+    sb = parts["side_back"].cut(fan_cut(bfx, bfz, iy0 - w - 1, 1) + [cyl((483.0 - 75.0, iy0 - w - 1, 155.0 - 75.0), P["fan_open"], w + 2, (0, 1, 0))])
+    for dx in (-s, s):
+        for dz in (-s, s):
+            c = (bfx + dx, iy0 - 0.01, bfz + dz)
+            sb = sb.fuse(cyl(c, 9.0, 6.0, (0, 1, 0)).cut(cyl((c[0], iy0 - 1, c[2]), 3.6, 9.0, (0, 1, 0))))
+    parts["side_back"] = sb
+
+    # ---- tray: rim, floor rail for the board's straight edge, rear-hole block, PSU cradles, feet, ledge ----
+    tray = parts["tray"].fuse(tray_rim)
+    # rail: PCB edge sits at Z 3; lips 2.3 mm up on the heatsink side (heatsink starts Z 5.5) and in the 2 mm gap
+    # between PCB and backplate on the other side
+    rail = box(ix0, -1.9, 0.0, 307.0, 4.0, 3.0)
+    rail = rail.fuse([box(ix0, t + clr, 2.9, 307.0, 4.0, 5.3), box(ix0, -1.8, 2.9, 307.0, -clr, 5.3)])
+    tray = tray.fuse(rail)
+    # original rear-bracket holes (board 298.5, y 93.5/103.5 -> Z 31.5/21.5), screws from the heatsink side
+    rb = box(289.0, -14.0, 0.0, 306.0, -0.01, 38.5).cut(   # backplate returns above Z 39
+        [cyl((298.5, 0.5, z), ins_d, ins_l + 0.5, (0, -1, 0)) for z in (125.0 - 93.5, 125.0 - 103.5)])
+    tray = tray.fuse(rb)
+    for x0 in (px0 + 2.0, px1 - 17.0):
+        cr = box(x0, iy0, 0.0, x0 + 15.0, iy1, pz0).fuse(
+            [box(x0, iy0, pz0 - 0.01, x0 + 15.0, py0 - 0.3, pz0 + 12.0), box(x0, py1 + 0.3, pz0 - 0.01, x0 + 15.0, iy1, pz0 + 12.0)])
+        tray = tray.fuse(cr)
+    tray = tray.fuse(box(px0 - 5.0, -34.0, 0.0, px0 - 0.3, -9.0, 30.0))      # stop at the PSU's socket face, below the sockets
+    for x in (20.0, ix1 - 20.0):
+        for y in (iy0 + 12.0, iy1 - 12.0):
+            tray = tray.fuse(cyl((x, y, -w - 6.0), 16.0, 6.01, (0, 0, 1)))
+    tray = tray.cut(box(-w - 1, 1.5, 6.5, 1.0, 26.5, th + rh + 1)).cut(box(-w - 1, -1.5, 7.0, 1.0, 27.0, th + rh + 1)).fuse(ledge)
+    tray = tray.cut([rear_open] + psu_screws)   # opening and the two lower PSU screws are in the low end wall
+    parts["tray"] = tray
+
+    # ---- top plate: rim, clamps over the board's top edges, intake slots over the heatsink side ----
+    def clamp(x0, x1, z_edge):
+        # back jaw only in the 2 mm gap between PCB and backplate (Y -2..0)
+        c = box(x0, -1.8, z_edge - 3.0, x1, 5.0, iz1 + 0.01).fuse(box(x0, -6.0, z_edge + 2.0, x1, 5.0, iz1 + 0.01))
+        return c.cut(box(x0 - 1, -clr, z_edge - 3.1, x1 + 1, t + clr, z_edge + clr))
+    top = parts["top"].fuse([top_rim, clamp(33.0, 38.5, 125.0), clamp(207.5, 223.5, 147.0)])
+    top = top.cut([box(50.0 + k * 15.0, 8.0, iz1 - 1, 58.0 + k * 15.0, 46.0, iz1 + w + 1) for k in range(16)])
+    parts["top"] = top
+
+    # ---- screws: panels into the rims, end plates into the rims, inserts in the rims ----
+    z_bot, z_top = th + rh / 2, iz1 - trh / 2
+    def thru_y(x, z, side):
+        y = iy1 + w + 1 if side > 0 else iy0 - w - 1
+        return cyl((x, y, z), m3, w + 1.01, (0, -side, 0))
+    def ins_y(x, z, side):
+        y = iy1 + 0.01 if side > 0 else iy0 - 0.01
+        return cyl((x, y, z), ins_d, ins_l, (0, -side, 0))
+    blocked_bot = {1: (46.0, 288.0), -1: (164.0, 286.0)}      # no tray rim there (fans)
+    for key, side in (("side_fan", 1), ("side_back", -1)):
+        lo, hi = blocked_bot[side]
+        xs_bot = [x for x in SIDE_SCREW_X if not lo <= x <= hi] + ([30.0, 300.0] if side > 0 else [150.0, 300.0])
+        parts[key] = parts[key].cut([thru_y(x, z_bot, side) for x in xs_bot] + [thru_y(x, z_top, side) for x in SIDE_SCREW_X])
+        parts["tray"] = parts["tray"].cut([ins_y(x, z_bot, side) for x in xs_bot])
+        parts["top"] = parts["top"].cut([ins_y(x, z_top, side) for x in SIDE_SCREW_X])
+    for key, xo, xi, ax in (("end_io", ix0 - w - 1, ix0 - 0.01, 1), ("end_psu", ix1 + w + 1, ix1 + 0.01, -1)):
+        ys = (iy0 + 6.0, iy1 - 6.0) if key == "end_psu" else (iy0 + 15.0, iy1 - 15.0)
+        for y in ys:
+            for z, tgt in ((z_bot, "tray"), (z_top, "top")):
+                parts[key] = parts[key].cut(cyl((xo, y, z), m3, w + 1.01, (ax, 0, 0)))
+                parts[tgt] = parts[tgt].cut(cyl((xi, y, z), ins_d, ins_l, (ax, 0, 0)))
+
+    # ---- split for the bed; tray seams get splice plates under the floor (bolts + nuts) ----
+    out = {}
+    splits = {"tray": P["split_tray"], "top": P["split_top"], "side_fan": P["split_fan"], "side_back": P["split_back"]}
+    for key, sp in splits.items():
+        sx = (-big,) + sp + (big,)
+        for i in range(3):
+            out[f"{key}_{i + 1}"] = parts[key].common(box(sx[i], -big, -big, sx[i + 1], big, big)).removeSplitter()
+    bolt_y = (-30.0, -12.0, 15.0, 40.0)
+    for i, xs in enumerate(P["split_tray"]):
+        plate = box(xs - 18.0, iy0 + 2.0, -w - 3.0, xs + 18.0, iy1 - 2.0, -w)
+        holes = [cyl((xs + dx, y, -w - 4.0), m3, w + 8.0, (0, 0, 1)) for dx in (-10.0, 10.0) for y in bolt_y]
+        out[f"splice_{i + 1}"] = plate.cut(holes)
+        for k in (f"tray_{i + 1}", f"tray_{i + 2}"):
+            out[k] = out[k].cut(holes)
+    out["end_io"] = parts["end_io"].removeSplitter()
+    out["end_psu"] = parts["end_psu"].removeSplitter()
+    return out
+
+
+def fits_a1mini(shape, bed=180.0):
+    b = shape.BoundBox
+    dims = sorted((b.XLength, b.YLength, b.ZLength))
+    return dims[-1] <= bed and dims[-2] <= bed, [round(v, 1) for v in dims]
+
+
+COLORS = {"tray": (0.85, 0.85, 0.88), "top": (0.85, 0.85, 0.88), "end": (0.3, 0.3, 0.32),
+          "side": (0.55, 0.6, 0.65), "splice": (0.4, 0.4, 0.42)}
+
+
+def write_print_parts(out_dir):
+    """Regenerate print/<name>.FCStd. Each file holds an App::Part named like the file, which the assembly links to."""
+    import os
+    shapes = build()
+    for name, shape in shapes.items():
+        path = os.path.join(out_dir, f"{name}.FCStd")
+        doc = next((d for d in App.listDocuments().values() if d.FileName == path), None)
+        if doc is None:
+            doc = App.openDocument(path) if os.path.exists(path) else App.newDocument(name)
+        part = next((o for o in doc.Objects if o.TypeId == "App::Part"), None)
+        if part is None:
+            part = doc.addObject("App::Part", name)
+        body = doc.getObject("Body") or doc.addObject("Part::Feature", "Body")
+        body.Shape = shape
+        if body not in part.Group:
+            part.addObject(body)
+        if App.GuiUp:
+            body.ViewObject.ShapeColor = COLORS[name.split("_")[0]]
+            body.ViewObject.DisplayMode = "Shaded"
+        doc.recompute()
+        doc.saveAs(path) if doc.FileName != path else doc.save()
+    return sorted(shapes)
+
+
+if __name__ == "__main__":
+    # freecad --console / FreeCAD macro: regenerate the printed parts next to this script
+    import os
+    write_print_parts(os.path.join(os.path.dirname(os.path.abspath(__file__)), "print"))
