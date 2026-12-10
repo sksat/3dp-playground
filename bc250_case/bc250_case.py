@@ -349,34 +349,26 @@ def build():
             out[left] = out[left].fuse(t)
             out[right] = out[right].cut(sock)
         # the dovetails locate the seam; an M3 x 16 across each side pulls it shut and stops the pieces parting
-        # vertically. Where the wall is free, ears stand on its inside face; where the heatsink fan stands against the
-        # wall, the bolt runs through the fan pad instead, its head and nut in pockets open to the top (the fans go in
-        # later). Both bolt holes have a teardrop top so they print without a bridge.
+        # vertically, through ears on the wall's inside face (bolt holes with a teardrop top, so no bridge). Where a
+        # heatsink fan stands against the wall there is no room for ears and a bolt low in the fan pad could not be
+        # reached: the fan's frame is the splice there, its two lower screws going into the wall either side of the seam.
         for side in (1, -1):
             y_wall = iy1 if side > 0 else iy0
-            under_fan = side > 0 and 46.5 < xs < 287.5
-            # bolt axis 7.5 mm in from the wall (5 mm in the fan pad): the head and a hex key clear the 4 mm rim
-            yb = y_wall - side * (5.0 if under_fan else 7.5)
-            zb = (-w + 4.4) / 2 if under_fan else 11.0             # mid-height of the pad, or of the ear
+            if side > 0 and 46.5 < xs < 287.5:
+                continue
+            yb = y_wall - side * 7.5                   # the head and a hex key clear the 4 mm rim
+            zb = 11.0                                  # mid-height of the ear
             hole = cyl((xs - 9.0, yb, zb), m3, 18.0, (1, 0, 0)).fuse(
                 Part.Face(Part.makePolygon([V(xs - 9.0, yb - 1.2, zb + 1.2), V(xs - 9.0, yb, zb + 2.4), V(xs - 9.0, yb + 1.2, zb + 1.2),
                                             V(xs - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
-            if under_fan:
-                # the head pocket is an open-top channel as long as the bolt (16 + 3 mm head): lay the bolt in it and
-                # push it along into the hole
-                head_p = box(xs - 8.0 - 19.5, yb - 3.2, zb - 3.0, xs - 8.0, yb + 3.2, 10.0)
-                nut_p = box(xs + 5.6, yb - 3.05, zb - 3.3, xs + 8.4, yb + 3.05, 10.0)    # 5.5 mm flats + 0.3, upright
-                out[left] = out[left].cut([hole, head_p])
-                out[right] = out[right].cut([hole, nut_p])
-            else:
-                y0, y1 = sorted((y_wall, y_wall - side * 12.0))
-                le = box(xs - 8.0, y0, band_z - 0.01, xs - sg, y1, 18.0)
-                re_ = box(xs + sg, y0, band_z - 0.01, xs + 8.0, y1, 18.0)
-                r_ = 3.35
-                nut_p = Part.Face(Part.makePolygon([V(xs + 5.6, yb + r_ * math.cos(math.radians(a_)), zb + r_ * math.sin(math.radians(a_)))
-                                                    for a_ in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
-                out[left] = out[left].fuse(le).cut(hole)
-                out[right] = out[right].fuse(re_).cut([hole, nut_p])
+            y0, y1 = sorted((y_wall, y_wall - side * 12.0))
+            le = box(xs - 8.0, y0, band_z - 0.01, xs - sg, y1, 18.0)
+            re_ = box(xs + sg, y0, band_z - 0.01, xs + 8.0, y1, 18.0)
+            r_ = 3.35
+            nut_p = Part.Face(Part.makePolygon([V(xs + 5.6, yb + r_ * math.cos(math.radians(a_)), zb + r_ * math.sin(math.radians(a_)))
+                                                for a_ in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
+            out[left] = out[left].fuse(le).cut(hole)
+            out[right] = out[right].fuse(re_).cut([hole, nut_p])
             fastener("ISO7380-1", "M3", (xs - 8.0, yb, zb), (1, 0, 0), "16", group="floor seams")
             fastener("ISO4032", "M3", (xs + 5.6, yb, zb), (-1, 0, 0), group="floor seams")
         out[left] = out[left].removeSplitter(); out[right] = out[right].removeSplitter()
