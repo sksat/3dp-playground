@@ -34,7 +34,7 @@ STEPS = [
     ("01_tray12.png", ["tray_1", "tray_2"], None, {"tray_2": V(0, 0, 45)}, None,
      [(V(230, -60, 80), V(0, 0, -40))], "iso", None),
     ("02_seam1.png", [], g("floor seams", SEAM1), {}, 18.0,
-     [(V(98, -30, 22), V(26, 0, 0))], "top_tilt", None),
+     [(V(104, -30, 11), V(24, 0, 0)), (V(172, -30, 11), V(-20, 0, 0))], "top_tilt_in", None),
     ("03_tray34.png", ["tray_3", "tray_4"], g("floor seams", SEAM2), {"tray_3": V(0, 0, 45), "tray_4": V(0, 0, 90)}, 18.0,
      [(V(325, -60, 80), V(0, 0, -40)), (V(440, -60, 125), V(0, 0, -40))], "iso", None),
     ("04_board.png", ["BC250"], None, {"BC250": V(0, 0, 90)}, None,
@@ -46,13 +46,15 @@ STEPS = [
     ("07_psu_screws.png", [], g("PSU", LOW), {}, 25.0,
      [(V(557, -45, 11), V(-30, 0, 0))], "iso", None),
     ("08_fans_on_panel.png", ["side_fan_1", "side_fan_2", "side_fan_3", "side_fan_4", "Fan_1", "Fan_2"], g("fans", lambda p: HS_FAN(p) and not LOW(p)),
-     {"Fan_1": V(0, -45, 0), "Fan_2": V(0, -45, 0)}, 20.0,
-     [(V(107, -12, 140), V(0, 35, 0)), (V(227, -12, 140), V(0, 35, 0))], "iso",
+     {}, 25.0,
+     [(V(54.5, 150, 117), V(0, -60, 0)), (V(279.5, 150, 117), V(0, -60, 0))], "fan_side",
      ["side_fan_1", "side_fan_2", "side_fan_3", "side_fan_4", "Fan_1", "Fan_2"]),
     ("09_fan_side.png", [], both(g("panels", lambda p: HS_FAN(p) and LOW(p)), g("fans", lambda p: HS_FAN(p) and LOW(p))), LIFT_FAN_SIDE, 20.0,
      [(V(-22, 150, 205), V(0, -50, 0))], "fan_side", None),
     ("10_pcie.png", ["Harness"], None, {}, None, [], "iso", None),
-    ("11_fan_leads.png", [], None, {}, None, [], "iso_high", None),
+    # the heatsink side panels are left out so the fan frames, with the leads folded on top, can be seen
+    ("11_fan_leads.png", [], None, {}, None, [], "fan_side",
+     ["tray_1", "tray_2", "tray_3", "tray_4", "BC250", "ATX_PSU", "Fan_1", "Fan_2", "Harness"]),
     ("12_top.png", ["top_1", "top_2", "top_3", "top_4"], both(g("panels", lambda p: HS_FAN(p) and not LOW(p)), g("PSU", lambda p: not LOW(p))),
      {"top_1": V(0, 0, 70), "top_2": V(0, 0, 70), "top_3": V(0, 0, 70), "top_4": V(0, 0, 70)}, 20.0,
      [(V(-22, 8, 255), V(0, 0, -45))], "iso", None),
@@ -63,9 +65,10 @@ STEPS = [
      20.0, [(V(-22, -150, 205), V(0, 50, 0))], "iso", None),
 ]
 # steps that zoom in on a region: (centre, height of the view in mm)
-FOCUS = {"02_seam1.png": (V(130, 10, 8), 150.0)}
+FOCUS = {"02_seam1.png": (V(138, -28, 10), 110.0), "11_fan_leads.png": (V(170, 30, 105), 230.0)}
 # harness pieces shown in steps 10 and 11 (objects of parts/harness.FCStd, by name prefix)
-HARNESS_STEPS = {"10_pcie.png": ("PCIe_",), "11_fan_leads.png": ("PCIe_", "Fan", "Backplate_fan", "Splitter")}
+# (step 11 leaves out the PCIe cable: its shelves are on the side panel, which that view leaves out)
+HARNESS_STEPS = {"10_pcie.png": ("PCIe_",), "11_fan_leads.png": ("Fan", "Backplate_fan", "Splitter")}
 
 
 def draw_arrows(path, segs):
@@ -98,14 +101,18 @@ def draw_arrows(path, segs):
 
 
 def set_view(view, name, focus=None):
-    if name == "top_tilt":
+    if name == "top":
         view.viewTop()
-        view.setCameraOrientation(App.Rotation(V(1, 0, 0), 35).multiply(view.getCameraOrientation()))
+        name = None
+    elif name in ("top_tilt", "top_tilt_in"):
+        # tilted 35 deg off straight down, from -Y (top_tilt) or from +Y, looking at the -Y wall's inside face
+        view.viewTop()
+        view.setCameraOrientation(App.Rotation(V(1, 0, 0), 35 if name == "top_tilt" else -35).multiply(view.getCameraOrientation()))
         name = None
     else:
         view.viewIsometric()
     rot = {"iso_low": App.Rotation(V(1, 0, 0), 12), "iso_high": App.Rotation(V(1, 0, 0), -12),
-           "fan_side": App.Rotation(V(0, 0, 1), 90), "inside_back": App.Rotation(V(0, 0, 1), 90)}.get(name)
+           "fan_side": App.Rotation(V(0, 0, 1), 90), "iso_rear": App.Rotation(V(0, 0, 1), 180), "inside_back": App.Rotation(V(0, 0, 1), 90)}.get(name)
     if rot is not None:
         view.setCameraOrientation(rot.multiply(view.getCameraOrientation()))
     view.fitAll()
