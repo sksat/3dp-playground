@@ -1,0 +1,163 @@
+# Rough layout for the v2 case (DESIGN.md, "作り直し（v2）の要件"): the real BC-250, fan and PSU models linked into an
+# Assembly, placed for the front-to-back airflow, plus stand-in shapes for what is not designed yet (the intake plenum,
+# the exhaust duct, the PCIe cable) and keep-out zones. No case parts yet: the case outline is derived from this.
+# Run in the FreeCAD GUI (Assembly and Fasteners workbenches); writes layout_v2.FCStd next to this file.
+#
+# Case coordinates are the same as v1 (bc250_case.py): X along the board from the I/O end, Y across (heatsink side +Y),
+# Z up from the floor.
+import os
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# v1 placements, reused so the board sits in the same coordinates
+BOARD_PL = App.Placement(V(0, 0, 125), App.Rotation(0, 0, -90))
+FAN_ROT_Y = App.Rotation(0, 0, 90)          # fan axis along Y (as v1's heatsink fans)
+PSU_ROT_V1 = App.Rotation(180, 0, -90)      # v1: rear (AC inlet) toward +X, fan toward -Y
+
+# heatsink fin block and its open ends (from the board model)
+HS = dict(x0=47.0, x1=287.0, y0=5.5, y1=27.6, z0=5.5, z1=123.5)
+BOARD_END_X = 307.0                          # the PCB and the backplate end here, 20 mm past the fins
+FAN = 120.0
+FAN_T = 25.0
+FAN_ZC = (HS["z0"] + HS["z1"]) / 2          # fans centred on the fins' height
+
+# intake: fan on the heatsink side at the I/O end, blowing in (-Y); the plenum turns the air into the fin inlet
+INTAKE_X0 = 0.0
+INTAKE_Y_OUT = 80.0                          # outer face of the fan (the case wall goes here)
+# exhaust: duct from the fin outlet to the end fan, then straight out
+DUCT_L = 80.0                                # widening length past the board's end
+# PSU: back side, rear (AC inlet, switch, exhaust) at the I/O end, its fan facing the outer wall
+PSU_Y_OUT = -125.0                           # outer (fan) face
+PSU_REAR_X = 0.5
+
+
+def placed_bbox_offset(link, target_min):
+    b = link.Shape.BoundBox
+    return V(target_min[0] - b.XMin, target_min[1] - b.YMin, target_min[2] - b.ZMin)
+
+
+def rect(x, y0, y1, z0, z1):
+    return Part.makePolygon([V(x, y0, z0), V(x, y1, z0), V(x, y1, z1), V(x, y0, z1), V(x, y0, z0)])
+
+
+def build(doc_name="layout_v2"):
+    import JointObject
+    if doc_name in App.listDocuments():
+        App.closeDocument(doc_name)
+    doc = App.newDocument(doc_name)
+    path = os.path.join(HERE, doc_name + ".FCStd")
+    doc.saveAs(path)                         # relative links need the document's own path
+    src = {n: App.openDocument(os.path.join(HERE, p)) for n, p in
+           (("board", "../bc250/bc250.FCStd"), ("fan", "parts/Fan_120x25.FCStd"), ("psu", "parts/Power_ATX.FCStd"))}
+    App.setActiveDocument(doc_name)
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    joints = asm.newObject("Assembly::JointGroup", "Joints")
+
+    def link(name, target, pl):
+        lk = doc.addObject("App::Link", name)
+        lk.LinkedObject = target
+        lk.Placement = pl
+        asm.addObject(lk)
+        return lk
+
+    board = link("BC250", src["board"].getObject("BC250"), BOARD_PL)
+    fan_t = src["fan"].getObject("Fan_120x25")
+    intake = link("Fan_intake", fan_t, App.Placement(V(0, 0, 0), FAN_ROT_Y))
+    intake.Placement.Base = placed_bbox_offset(intake, (INTAKE_X0, INTAKE_Y_OUT - FAN_T, FAN_ZC - FAN / 2))
+    end_rot = App.Rotation(V(0, 0, 1), -90).multiply(FAN_ROT_Y)        # axis along X
+    end = link("Fan_end", fan_t, App.Placement(V(0, 0, 0), end_rot))
+    yc = (HS["y0"] + HS["y1"]) / 2
+    end.Placement.Base = placed_bbox_offset(end, (BOARD_END_X + 0.5 + DUCT_L, yc - FAN / 2, FAN_ZC - FAN / 2))
+    psu_rot = App.Rotation(V(0, 1, 0), 180).multiply(PSU_ROT_V1)       # rear toward -X, fan still toward -Y
+    psu = link("ATX_PSU", src["psu"].getObject("Power_ATX"), App.Placement(V(0, 0, 0), psu_rot))
+    psu.Placement.Base = placed_bbox_offset(psu, (PSU_REAR_X, PSU_Y_OUT, 5.0))
+    doc.recompute()
+    for lk in (board, intake, end, psu):
+        g = joints.newObject("App::FeaturePython", "Ground_" + lk.Name)
+        JointObject.GroundedJoint(g, lk)
+
+    # stand-ins for what is not designed yet
+    stand = doc.addObject("App::DocumentObjectGroup", "Stand_ins")
+    def put(name, shape, colour, transparency=0):
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = shape
+        stand.addObject(o)
+        if App.GuiUp:
+            o.ViewObject.ShapeColor = colour
+            o.ViewObject.Transparency = transparency
+        return o
+    w = 2.0
+    ib = intake.Shape.BoundBox
+    ssd_top = 6.9                                                        # the M.2 SSD lies on the board up to here
+    # walls on the top, the bottom and the far side only: the I/O end is closed by the case's end wall (the I/O
+    # connectors reach X -5), the board side by the board, the fan side by the fan
+    z0, z1 = FAN_ZC - FAN / 2, FAN_ZC + FAN / 2
+    inner = Part.makeBox(ib.XMax + 10, ib.YMin - ssd_top + 2, z1 - z0, V(-10, ssd_top - 1, z0))
+    outer = Part.makeBox(ib.XMax + w, ib.YMin - ssd_top, z1 - z0 + 2 * w, V(0, ssd_top, z0 - w))
+    fins = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] - HS["y0"] + 0.5, HS["z1"] - HS["z0"], V(HS["x0"], HS["y0"], HS["z0"]))
+    put("intake_plenum", outer.cut(inner).cut(fins), (0.2, 0.5, 0.95), 40)
+    # The PCB, the backplate and the board's parts carry on for 20 mm past the fins (to X 307), so the duct runs
+    # straight there on the heatsink side, with the board itself as its fourth wall, and only widens past the board.
+    eb = end.Shape.BoundBox
+    c = 0.5
+    xa, xb = HS["x1"] + 0.5, BOARD_END_X + 0.5
+    yb = 1.7                                                             # the PCB's component face
+    def ring(x, y0, y1, zlo, zhi, t):
+        return rect(x, y0 - t, y1 + t, zlo - t, zhi + t)
+    straight_o = Part.makeBox(xb - xa, HS["y1"] + c + w - yb, HS["z1"] - HS["z0"] + 2 * (c + w), V(xa, yb, HS["z0"] - c - w))
+    straight_i = Part.makeBox(xb - xa + 2, HS["y1"] + c - yb + 1, HS["z1"] - HS["z0"] + 2 * c, V(xa - 1, yb - 1, HS["z0"] - c))
+    diff_o = Part.makeLoft([ring(xb, yb, HS["y1"] + c, HS["z0"] - c, HS["z1"] + c, w), ring(eb.XMin, eb.YMin, eb.YMax, eb.ZMin, eb.ZMax, w)], True, True)
+    diff_i = Part.makeLoft([rect(xb - 0.1, yb, HS["y1"] + c, HS["z0"] - c, HS["z1"] + c), rect(eb.XMin + 0.1, eb.YMin, eb.YMax, eb.ZMin, eb.ZMax)], True, True)
+    # the 2x8 header J4003 stands on the board's top edge at X 296..301, just above the fins: notch the top wall
+    j4003 = Part.makeBox(6.0, 12.5, 21.0, V(295.5, -1.9, 123.7))
+    put("exhaust_duct", straight_o.cut(straight_i).fuse(diff_o.cut(diff_i)).cut(j4003), (0.95, 0.6, 0.15), 30)
+    # PCIe 8-pin from the PSU front over the board's top edge into J1000 (X 225..243), plugged from above
+    pb = psu.Shape.BoundBox
+    pts = [V(pb.XMax + 5, (pb.YMin + pb.YMax) / 2, 40), V(pb.XMax + 25, (pb.YMin + pb.YMax) / 2, 40),
+           V(pb.XMax + 25, (pb.YMin + pb.YMax) / 2, 165), V(pb.XMax + 25, 7, 165), V(234, 7, 165), V(234, 7, 150)]
+    put("pcie_cable", Part.Wire(Part.makePolygon(pts)).makePipeShell([Part.Wire(Part.makeCircle(5.0, pts[0], pts[1] - pts[0]))], True, True),
+        (0.95, 0.85, 0.1))
+
+    # keep-out zones (space that must stay free)
+    zones = doc.addObject("App::DocumentObjectGroup", "Keep_out")
+    def zone(name, x0, x1, y0, y1, z0, z1):
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = Part.makeBox(x1 - x0, y1 - y0, z1 - z0, V(x0, y0, z0))
+        zones.addObject(o)
+        if App.GuiUp:
+            o.ViewObject.ShapeColor = (0.9, 0.2, 0.2)
+            o.ViewObject.Transparency = 80
+    zone("io_plugs_outside", -58.0, -18.0, -5.0, 30.0, 7.0, 120.0)                 # plugs and cable bends at the I/O
+    zone("board_power_plugs", 225.0, 285.5, 0.0, 20.0, 147.0, 175.0)              # J1000/J2000/J2001, plugged from above
+    zone("psu_rear_outside", -40.0, pb.XMin, pb.YMin, pb.YMax, pb.ZMin, pb.ZMax)  # AC plug, switch, exhaust
+    zone("psu_cables", pb.XMax, pb.XMax + 50.0, pb.YMin, pb.YMax, pb.ZMin, pb.ZMax)  # 25 mm straight + R20 bend
+    zone("psu_intake", pb.XMin, pb.XMax, pb.YMin - 12.0, pb.YMin, pb.ZMin, pb.ZMax)  # in front of the PSU fan
+    zone("spare_cable_storage", pb.XMax + 55.0, pb.XMax + 185.0, pb.YMin, pb.YMax + 6.0, 5.0, 115.0)
+    zone("back_fan_optional", 107.0, 227.0, -31.5, -6.5, 4.0, 124.0)               # left free for a GDDR6 fan later
+    # airflow arrows: BC-250 air (blue in, orange through the fins, red out), PSU air (light blue in, purple out)
+    air = doc.addObject("App::DocumentObjectGroup", "Airflow")
+    def arrow(name, p, d, colour):
+        sh = Part.makeCylinder(3.0, d.Length * 0.7, p, d).fuse(Part.makeCone(9.0, 0.0, d.Length * 0.3, p + d * 0.7, d))
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = sh
+        air.addObject(o)
+        if App.GuiUp:
+            o.ViewObject.ShapeColor = colour
+    zc = FAN_ZC
+    arrow("bc250_in", V(ib.XMin + 60, ib.YMax + 50, zc), V(0, -45, 0), (0.2, 0.5, 0.95))
+    arrow("bc250_to_fins", V(ib.XMin + 12, ib.YMin - 8, zc), V(0, -(ib.YMin - 8 - yc), 0), (0.2, 0.5, 0.95))
+    arrow("bc250_fins", V(ib.XMin + 12, yc, zc), V(HS["x1"] - ib.XMin - 40, 0, 0), (0.95, 0.55, 0.1))
+    arrow("bc250_out", V(eb.XMax + 3, yc, zc), V(50, 0, 0), (0.9, 0.15, 0.1))
+    arrow("psu_in", V((pb.XMin + pb.XMax) / 2, pb.YMin - 55, 80), V(0, 50, 0), (0.4, 0.65, 1.0))
+    arrow("psu_out", V(pb.XMin - 2, (pb.YMin + pb.YMax) / 2, 80), V(-50, 0, 0), (0.6, 0.3, 0.9))
+    doc.recompute()
+    doc.save()
+    return doc
+
+
+if __name__ == "__main__":
+    build()
