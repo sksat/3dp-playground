@@ -112,16 +112,8 @@ def build(doc_name="layout_v2"):
     fins = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] - HS["y0"] + 0.5, HS["z1"] - HS["z0"], V(HS["x0"], HS["y0"], HS["z0"]))
     put("intake_plenum", outer.cut(inner).cut(fins), (0.2, 0.5, 0.95), 40)
     # The plenum is sealed (top, bottom, the wall over the heatsink, the case's end wall, the board), so all the fan's
-    # air has to leave through the fin inlet whatever way the fan faces. Two turning vanes in the space in front of
-    # the fins (over the I/O connectors and the M.2 SSD, X 21..47) bend the air from -Y into +X: quarter arcs that
-    # end at the fin inlet face, splitting it roughly in three.
-    vanes = []
-    for r, y_end in ((20.0, 19.0), (14.0, 11.5)):
-        yc = y_end + r
-        arc = Part.ArcOfCircle(Part.Circle(V(HS["x0"], yc, z0), V(0, 0, 1), r), math.radians(180), math.radians(270)).toShape()
-        sheet = arc.extrude(V(0, 0, z1 - z0))
-        vanes.append(sheet.makeOffsetShape(0.6, 0.01, fill=True))
-    put("intake_vanes", Part.makeCompound(vanes), (0.2, 0.5, 0.95), 20)
+    # air has to leave through the fin inlet whatever way the fan faces. No turning vanes: ending at the fin inlet they
+    # blocked about a tenth of its 22 mm width, and at this air speed the sealing matters more than the turn.
     # The PCB, the backplate and the board's parts carry on for 20 mm past the fins (to X 307), so the duct runs
     # straight there on the heatsink side, with the board itself as its fourth wall, and only widens past the board.
     eb = end.Shape.BoundBox
@@ -209,7 +201,7 @@ def build(doc_name="layout_v2"):
 
 
 STYLE = {  # name prefix -> (colour, transparency); applied in the GUI (a freecadcmd build saves no view properties)
-    "intake_plenum": ((0.2, 0.5, 0.95), 40), "intake_vanes": ((0.2, 0.5, 0.95), 20), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
+    "intake_plenum": ((0.2, 0.5, 0.95), 40), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
     "inside_": ((0.95, 0.55, 0.2), 85),
     "bc250_in": ((0.2, 0.5, 0.95), 0), "bc250_to_fins": ((0.2, 0.5, 0.95), 0), "bc250_fins": ((0.95, 0.55, 0.1), 0),
     "bc250_out": ((0.9, 0.15, 0.1), 0), "psu_in": ((0.4, 0.65, 1.0), 0), "psu_out": ((0.6, 0.3, 0.9), 0),
