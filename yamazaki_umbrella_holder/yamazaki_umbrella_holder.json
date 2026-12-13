@@ -59,7 +59,7 @@
   {
    "command": "parameters.add",
    "params": {
-    "expression": "8 mm",
+    "expression": "2.5 mm",
     "name": "bar_w",
     "unit": "mm"
    }
@@ -67,7 +67,7 @@
   {
    "command": "parameters.add",
    "params": {
-    "expression": "3 mm",
+    "expression": "12 mm",
     "name": "bar_t",
     "unit": "mm"
    }
@@ -262,6 +262,52 @@
    "params": {
     "feature": {
      "edge_names": [
+      "F4:+x|F5:+y"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       -92.0,
+       -62.0,
+       1.5
+      ]
+     ],
+     "id": 8,
+     "name": "BarCornerInner",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d20"
+     ],
+     "radius": "7.5 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
       "F1:-x|F4:-y"
      ],
      "edge_refs": [
@@ -308,52 +354,6 @@
    "params": {
     "feature": {
      "edge_names": [
-      "F4:+x|F5:+y"
-     ],
-     "edge_refs": [
-      {
-       "dir": [
-        0.0,
-        0.0,
-        1.0
-       ],
-       "max": [
-        100.0,
-        0.0,
-        95.00000000000001
-       ],
-       "min": [
-        -100.0,
-        -70.0,
-        0.0
-       ]
-      }
-     ],
-     "edges": [
-      [
-       -92.0,
-       -62.0,
-       1.5
-      ]
-     ],
-     "id": 8,
-     "name": "BarCornerInner",
-     "overflow": "keep_edges",
-     "param_names": [
-      "d20"
-     ],
-     "radius": "2 mm",
-     "suppressed": false,
-     "turn": "auto",
-     "type": "fillet"
-    }
-   }
-  },
-  {
-   "command": "timeline.add",
-   "params": {
-    "feature": {
-     "edge_names": [
       "F1:-z|F5:+x"
      ],
      "edge_refs": [
@@ -388,7 +388,7 @@
      "param_names": [
       "d21"
      ],
-     "radius": "6 mm",
+     "radius": "10 mm",
      "suppressed": false,
      "turn": "auto",
      "type": "fillet"
@@ -669,6 +669,24 @@
      "turn": "auto",
      "type": "fillet"
     }
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": "W",
+    "width": "bar_w",
+    "height": "bar_t",
+    "center": [
+     0,
+     "-(t + bar_w/2)",
+     "bar_t/2"
+    ],
+    "operation": "join",
+    "targets": [
+     "Holder"
+    ],
+    "name": "BarBack"
    }
   },
   {
