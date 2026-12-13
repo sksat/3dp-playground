@@ -31,7 +31,9 @@ INTAKE_Y_OUT = 80.0                          # outer face of the fan (the case w
 # exhaust: duct from the fin outlet to the end fan, then straight out
 DUCT_L = 80.0                                # widening length past the board's end
 # PSU: back side, rear (AC inlet, switch, exhaust) at the I/O end, its fan facing the outer wall
-PSU_Y_OUT = -125.0                           # outer (fan) face
+PSU_Y_IN = -5.5                              # the PSU's metal side against the backplate (Y -4.5), 1 mm apart
+PSU_T = 86.0
+PSU_Y_OUT = PSU_Y_IN - PSU_T                  # outer (fan) face
 PSU_REAR_X = 0.5
 
 
@@ -144,8 +146,8 @@ def build(doc_name="layout_v2"):
     zone("psu_rear_outside", -40.0, pb.XMin, pb.YMin, pb.YMax, pb.ZMin, pb.ZMax)  # AC plug, switch, exhaust
     zone("psu_cables", pb.XMax, pb.XMax + 50.0, pb.YMin, pb.YMax, pb.ZMin, pb.ZMax)  # 25 mm straight + R20 bend
     zone("psu_intake", pb.XMin, pb.XMax, pb.YMin - 12.0, pb.YMin, pb.ZMin, pb.ZMax)  # in front of the PSU fan
-    zone("spare_cable_storage", pb.XMax + 55.0, BOARD_END_X, pb.YMin, pb.YMax + 6.0, 5.0, 115.0)
-    zone("back_fan_optional", 107.0, 227.0, -31.5, -6.5, 4.0, 124.0)               # left free for a GDDR6 fan later
+    zone("spare_cable_storage", pb.XMax + 55.0, BOARD_END_X, pb.YMin, -34.0, 5.0, 115.0)       # clear of the optional back fan
+    zone("back_fan_optional", pb.XMax + 5.0, pb.XMax + 125.0, -31.5, -6.5, 4.0, 124.0)  # left free for a GDDR6 fan later, past the PSU
     # case inside, derived from the parts and the keep-out zones (two options, see DESIGN.md)
     outl = doc.addObject("App::DocumentObjectGroup", "Case_inside_options")
     def inside(name, shape, colour):
