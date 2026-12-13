@@ -14,9 +14,10 @@ V = App.Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 TILT_INTAKE = 25.0      # deg about Z: the intake air gains a component toward the I/O end, where the fin inlet is
-TILT_END = 20.0         # deg about Y: the end fan's axis tilts up
+TILT_END = 0.0          # deg about Y: the end fan's axis tilts up (kept straight: no real need)
 TOP_RIDGE = 183.0       # over the board's power plugs (plugs reach Z 175) and the PCIe cable
-HS_COVER_Y = 34.0       # the heatsink side wall between the scoop and the duct (heatsink top Y 27.6)
+# The sides are kept to as few faces as possible: the PSU side is one flat wall, the heatsink side is the scoop and
+# then one flat wall out to the end fan's edge.
 
 
 def rect(x, y0, y1, z0, z1):
@@ -71,11 +72,11 @@ def build(doc_name="wedge_v2"):
     oi = [rot_i.multVec(V(fi.XMin - 2, fi.YMax + 1, 0)), rot_i.multVec(V(fi.XMax + 2, fi.YMax + 1, 0))]
     k = (oi[1].y - oi[0].y) / (oi[1].x - oi[0].x)
     y_scoop = lambda x: oi[0].y + k * (x - oi[0].x)
-    x_meet = oi[0].x + (HS_COVER_Y - oi[0].y) / k
     x_end = fan_e.Shape.BoundBox.XMax + 1
-    plan = [V(-1, pb.YMin - 12, 0), V(pb.XMax, pb.YMin - 12, 0), V(pb.XMax + 30, pb.YMin, 0), V(307.5, pb.YMin, 0),
-            V(fan_face_x - 2, fe.YMin - 4, 0), V(x_end, fe.YMin - 4, 0), V(x_end, fe.YMax + 4, 0), V(fan_face_x - 2, fe.YMax + 4, 0),
-            V(307.5, HS_COVER_Y, 0), V(x_meet, HS_COVER_Y, 0), V(-1, y_scoop(-1), 0)]
+    y_psu_side = pb.YMin - 12.0                      # the PSU fan's breathing gap
+    y_hs_side = fe.YMax + 4.0                        # the end fan's edge
+    x_scoop_end = oi[0].x + (y_hs_side - oi[0].y) / k
+    plan = [V(-1, y_psu_side, 0), V(x_end, y_psu_side, 0), V(x_end, y_hs_side, 0), V(x_scoop_end, y_hs_side, 0), V(-1, y_scoop(-1), 0)]
     top = Part.Face(poly([V(p.x, p.y, -10) for p in plan])).extrude(V(0, 0, 400))
     inside = doc.addObject("Part::Feature", "case_inside")
     inside.Shape = side.common(top)
