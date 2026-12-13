@@ -136,8 +136,35 @@ def build(doc_name="layout_v2"):
     zone("psu_rear_outside", -40.0, pb.XMin, pb.YMin, pb.YMax, pb.ZMin, pb.ZMax)  # AC plug, switch, exhaust
     zone("psu_cables", pb.XMax, pb.XMax + 50.0, pb.YMin, pb.YMax, pb.ZMin, pb.ZMax)  # 25 mm straight + R20 bend
     zone("psu_intake", pb.XMin, pb.XMax, pb.YMin - 12.0, pb.YMin, pb.ZMin, pb.ZMax)  # in front of the PSU fan
-    zone("spare_cable_storage", pb.XMax + 55.0, pb.XMax + 185.0, pb.YMin, pb.YMax + 6.0, 5.0, 115.0)
+    zone("spare_cable_storage", pb.XMax + 55.0, BOARD_END_X, pb.YMin, pb.YMax + 6.0, 5.0, 115.0)
     zone("back_fan_optional", 107.0, 227.0, -31.5, -6.5, 4.0, 124.0)               # left free for a GDDR6 fan later
+    # case inside, derived from the parts and the keep-out zones (two options, see DESIGN.md)
+    outl = doc.addObject("App::DocumentObjectGroup", "Case_inside_options")
+    def inside(name, shape, colour):
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = shape
+        outl.addObject(o)
+        if App.GuiUp:
+            o.ViewObject.ShapeColor = colour
+            o.ViewObject.Transparency = 85
+            o.ViewObject.Visibility = name.endswith("stepped")
+        return o
+    psu_in_y = pb.YMin - 12.0                                            # the PSU fan's breathing gap to the wall
+    x_end = eb.XMax + 0.5
+    top_psu = pb.ZMax + 5.0                                              # over the PSU at the I/O end
+    top_mid = 180.0                                                      # board power plugs (Z 175) and the PCIe cable
+    top_end = eb.ZMax + 4.0                                              # over the duct and the end fan
+    y_hs = 32.0                                                          # over the heatsink and the straight duct
+    box_ = Part.makeBox(x_end, ib.YMax + 0.5 - psu_in_y, top_mid, V(0, psu_in_y, 0))
+    io_block = Part.makeBox(pb.XMax + 50.0, ib.YMax + 0.5 - psu_in_y, top_psu, V(0, psu_in_y, 0))      # PSU + intake fan
+    mid = Part.makeBox(BOARD_END_X - 120.0, y_hs - pb.YMin, top_mid, V(120.0, pb.YMin, 0))            # board, cables, plugs
+    end_ = Part.makeBox(x_end - BOARD_END_X, eb.YMax + 2.5 - (eb.YMin - 2.5), top_end, V(BOARD_END_X, eb.YMin - 2.5, 0))
+    stepped = io_block.fuse([mid, end_]).removeSplitter()
+    inside("inside_box", box_, (0.95, 0.55, 0.2))
+    inside("inside_stepped", stepped, (0.95, 0.55, 0.2))
+    print("inside box", [round(v, 1) for v in (box_.BoundBox.XLength, box_.BoundBox.YLength, box_.BoundBox.ZLength)],
+          "volume L", round(box_.Volume / 1e6, 1), "stepped volume L", round(stepped.Volume / 1e6, 1))
+
     # airflow arrows: BC-250 air (blue in, orange through the fins, red out), PSU air (light blue in, purple out)
     air = doc.addObject("App::DocumentObjectGroup", "Airflow")
     def arrow(name, p, d, colour):
