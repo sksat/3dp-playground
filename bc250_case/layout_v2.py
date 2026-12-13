@@ -27,8 +27,11 @@ FAN_T = 25.0
 FAN_ZC = (HS["z0"] + HS["z1"]) / 2          # fans centred on the fins' height
 
 # intake: fan on the heatsink side at the I/O end, blowing in (-Y); the plenum turns the air into the fin inlet
-INTAKE_X0 = 0.0
-INTAKE_Y_OUT = 80.0                          # outer face of the fan (the case wall goes here)
+# Option A of the intake study (intake_codex_v2.FCStd): the fan sticks out 34 mm past the I/O end, so that less of
+# it sits over the heatsink's closed top, and blows -Y into a funnel that narrows onto the space in front of the fins
+INTAKE_X0 = -34.0
+INTAKE_Y_OUT = 115.0                         # outer face of the fan (the case wall goes here)
+X_IO, Y_SSD = 21.8, 7.6                      # face of the I/O connectors; just above the M.2 SSD (top Y 6.8)
 # exhaust: duct from the fin outlet to the end fan, then straight out
 DUCT_L = 80.0                                # widening length past the board's end
 # PSU: back side, rear (AC inlet, switch, exhaust) at the I/O end, its fan facing the outer wall
@@ -103,17 +106,29 @@ def build(doc_name="layout_v2"):
         return o
     w = 2.0
     ib = intake.Shape.BoundBox
-    ssd_top = 6.9                                                        # the M.2 SSD lies on the board up to here
-    # walls on the top, the bottom and the far side only: the I/O end is closed by the case's end wall (the I/O
-    # connectors reach X -5), the board side by the board, the fan side by the fan
     z0, z1 = FAN_ZC - FAN / 2, FAN_ZC + FAN / 2
-    inner = Part.makeBox(ib.XMax + 10, ib.YMin - ssd_top + 2, z1 - z0, V(-10, ssd_top - 1, z0))
-    outer = Part.makeBox(ib.XMax + w, ib.YMin - ssd_top, z1 - z0 + 2 * w, V(0, ssd_top, z0 - w))
-    fins = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] - HS["y0"] + 0.5, HS["z1"] - HS["z0"], V(HS["x0"], HS["y0"], HS["z0"]))
-    put("intake_plenum", outer.cut(inner).cut(fins), (0.2, 0.5, 0.95), 40)
-    # The plenum is sealed (top, bottom, the wall over the heatsink, the case's end wall, the board), so all the fan's
-    # air has to leave through the fin inlet whatever way the fan faces. No turning vanes: ending at the fin inlet they
-    # blocked about a tenth of its 22 mm width, and at this air speed the sealing matters more than the turn.
+    # Funnel (inside, in plan): from the fan's face down to the fins. The I/O-side wall runs down to the connectors'
+    # face and then along it to just above the M.2 SSD, so the lowest air sweeps the SSD into the bottom of the fin
+    # inlet; the other wall runs to the heatsink's leading top corner. Top and bottom plates close it; the board and
+    # the SSD are its floor, and it opens only onto the fin inlet.
+    funnel_in = [V(ib.XMin, ib.YMin, 0), V(ib.XMax, ib.YMin, 0), V(HS["x0"] + 0.5, HS["y1"] + 0.8, 0),
+                 V(HS["x0"], HS["y1"] + 0.8, 0), V(HS["x0"], Y_SSD, 0), V(X_IO, Y_SSD, 0), V(X_IO, 36.0, 0)]
+    walls = []
+    # walls thickened away from the air, except along the I/O connectors, where the wall stands on the air side
+    for p_, q_ in ((funnel_in[6], funnel_in[0]), (funnel_in[6], funnel_in[5]), (funnel_in[1], funnel_in[2])):
+        dv = q_ - p_
+        n = V(-dv.y, dv.x, 0).normalize() * w                         # outward of the funnel
+        f = Part.Face(Part.makePolygon([p_, q_, q_ + n, p_ + n, p_])).extrude(V(0, 0, z1 - z0 + 2 * w))
+        f.translate(V(0, 0, z0 - w))
+        walls.append(f)
+    plate = Part.Face(Part.makePolygon(funnel_in + [funnel_in[0]]))
+    for zp in (z0 - w, z1):
+        pl_ = plate.extrude(V(0, 0, w))
+        pl_.translate(V(0, 0, zp))
+        walls.append(pl_)
+    fins_box = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] + 0.4 - 2.0, 122.0, V(HS["x0"], 2.0, 3.0))
+    funnel = Part.makeCompound(walls).cut([Part.makeBox(30, 8, 8, V(14, 3, 115.0)), fins_box])    # clear of the TPM header, the fins
+    put("intake_funnel", funnel, (0.2, 0.5, 0.95), 40)
     # The PCB, the backplate and the board's parts carry on for 20 mm past the fins (to X 307), so the duct runs
     # straight there on the heatsink side, with the board itself as its fourth wall, and only widens past the board.
     eb = end.Shape.BoundBox
@@ -152,32 +167,25 @@ def build(doc_name="layout_v2"):
     zone("psu_intake", pb.XMin, pb.XMax, pb.YMin - 12.0, pb.YMin, pb.ZMin, pb.ZMax)  # in front of the PSU fan
     zone("spare_cable_storage", pb.XMax + 55.0, BOARD_END_X, pb.YMin, -34.0, 5.0, 115.0)       # clear of the optional back fan
     zone("back_fan_optional", pb.XMax + 5.0, pb.XMax + 125.0, -31.5, -6.5, 4.0, 124.0)  # left free for a GDDR6 fan later, past the PSU
-    # case inside, derived from the parts and the keep-out zones (two options, see DESIGN.md)
-    outl = doc.addObject("App::DocumentObjectGroup", "Case_inside_options")
-    def inside(name, shape, colour):
-        o = doc.addObject("Part::Feature", name)
-        o.Shape = shape
-        outl.addObject(o)
-        if App.GuiUp:
-            o.ViewObject.ShapeColor = colour
-            o.ViewObject.Transparency = 85
-            o.ViewObject.Visibility = name.endswith("box")
-        return o
-    psu_in_y = pb.YMin - 12.0                                            # the PSU fan's breathing gap to the wall
+    # case inside, derived from the parts and the keep-out zones: a box whose I/O-end corner on the heatsink side is
+    # cut along the funnel's I/O-side wall (so the I/O bracket and the PSU's rear stay on the flat end wall at X 0),
+    # and whose heatsink side steps back in a slant behind the intake fan to the end fan's edge
+    outl = doc.addObject("App::DocumentObjectGroup", "Case_inside")
+    y_psu = pb.YMin - 12.0                                               # the PSU fan's breathing gap to the wall
     x_end = eb.XMax + 0.5
-    top_psu = pb.ZMax + 5.0                                              # over the PSU at the I/O end
-    top_mid = 180.0                                                      # board power plugs (Z 175) and the PCIe cable
-    top_end = eb.ZMax + 4.0                                              # over the duct and the end fan
-    y_hs = 32.0                                                          # over the heatsink and the straight duct
-    box_ = Part.makeBox(x_end, ib.YMax + 0.5 - psu_in_y, top_mid, V(0, psu_in_y, 0))
-    io_block = Part.makeBox(pb.XMax + 50.0, ib.YMax + 0.5 - psu_in_y, top_psu, V(0, psu_in_y, 0))      # PSU + intake fan
-    mid = Part.makeBox(BOARD_END_X - 120.0, y_hs - pb.YMin, top_mid, V(120.0, pb.YMin, 0))            # board, cables, plugs
-    end_ = Part.makeBox(x_end - BOARD_END_X, eb.YMax + 2.5 - (eb.YMin - 2.5), top_end, V(BOARD_END_X, eb.YMin - 2.5, 0))
-    stepped = io_block.fuse([mid, end_]).removeSplitter()
-    inside("inside_box", box_, (0.95, 0.55, 0.2))
-    inside("inside_stepped", stepped, (0.95, 0.55, 0.2))
-    print("inside box", [round(v, 1) for v in (box_.BoundBox.XLength, box_.BoundBox.YLength, box_.BoundBox.ZLength)],
-          "volume L", round(box_.Volume / 1e6, 1), "stepped volume L", round(stepped.Volume / 1e6, 1))
+    y_fan = ib.YMax + 0.5
+    y_tail = eb.YMax + 4.0
+    k = (funnel_in[0].y - funnel_in[6].y) / (funnel_in[0].x - funnel_in[6].x)
+    y_at0 = funnel_in[6].y + k * (0.0 - funnel_in[6].x) + 1.5        # the funnel wall's line at the end wall, plus the wall
+    plan = [V(0, y_psu, 0), V(x_end, y_psu, 0), V(x_end, y_tail, 0), V(ib.XMax + 40.0, y_tail, 0), V(ib.XMax + 1.0, y_fan, 0),
+            V(ib.XMin - 2.5, y_fan, 0), V(ib.XMin - 2.5, ib.YMin - 2.5, 0), V(0, y_at0, 0)]
+    top = 180.0                                                          # board power plugs (Z 175) and the PCIe cable
+    shell = Part.Face(Part.makePolygon(plan + [plan[0]])).extrude(V(0, 0, top))
+    o = doc.addObject("Part::Feature", "case_inside")
+    o.Shape = shell
+    outl.addObject(o)
+    print("case inside", [round(v, 1) for v in (shell.BoundBox.XMin, shell.BoundBox.XMax, shell.BoundBox.YMin, shell.BoundBox.YMax)],
+          "volume L", round(shell.Volume / 1e6, 1))
 
     # airflow arrows: BC-250 air (blue in, orange through the fins, red out), PSU air (light blue in, purple out)
     air = doc.addObject("App::DocumentObjectGroup", "Airflow")
@@ -190,8 +198,8 @@ def build(doc_name="layout_v2"):
             o.ViewObject.ShapeColor = colour
     zc = FAN_ZC
     arrow("bc250_in", V(ib.XMin + 60, ib.YMax + 50, zc), V(0, -45, 0), (0.2, 0.5, 0.95))
-    arrow("bc250_to_fins", V(ib.XMin + 12, ib.YMin - 8, zc), V(0, -(ib.YMin - 8 - yc), 0), (0.2, 0.5, 0.95))
-    arrow("bc250_fins", V(ib.XMin + 12, yc, zc), V(HS["x1"] - ib.XMin - 40, 0, 0), (0.95, 0.55, 0.1))
+    arrow("bc250_to_fins", V(34.0, 50.0, zc), V(0, -(50.0 - 14.0), 0), (0.2, 0.5, 0.95))
+    arrow("bc250_fins", V(28.0, 11.0, zc), V(HS["x1"] - 60.0, 0, 0), (0.95, 0.55, 0.1))
     arrow("bc250_out", V(eb.XMax + 3, yc, zc), V(50, 0, 0), (0.9, 0.15, 0.1))
     arrow("psu_in", V((pb.XMin + pb.XMax) / 2, pb.YMin - 55, 80), V(0, 50, 0), (0.4, 0.65, 1.0))
     arrow("psu_out", V(pb.XMin - 2, (pb.YMin + pb.YMax) / 2, 80), V(-50, 0, 0), (0.6, 0.3, 0.9))
@@ -201,8 +209,8 @@ def build(doc_name="layout_v2"):
 
 
 STYLE = {  # name prefix -> (colour, transparency); applied in the GUI (a freecadcmd build saves no view properties)
-    "intake_plenum": ((0.2, 0.5, 0.95), 40), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
-    "inside_": ((0.95, 0.55, 0.2), 85),
+    "intake_funnel": ((0.2, 0.5, 0.95), 40), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
+    "case_inside": ((0.95, 0.55, 0.2), 85),
     "bc250_in": ((0.2, 0.5, 0.95), 0), "bc250_to_fins": ((0.2, 0.5, 0.95), 0), "bc250_fins": ((0.95, 0.55, 0.1), 0),
     "bc250_out": ((0.9, 0.15, 0.1), 0), "psu_in": ((0.4, 0.65, 1.0), 0), "psu_out": ((0.6, 0.3, 0.9), 0),
 }
@@ -223,7 +231,6 @@ def style(doc):
     for lk in doc.getObject("Assembly").OutList:
         if lk.TypeId == "App::Link":
             lk.ViewObject.Visibility = True
-    doc.getObject("inside_stepped").ViewObject.Visibility = False
     doc.getObject("Assembly").Group[0].ViewObject.Visibility = False      # the joints group
 
 
