@@ -1,0 +1,3 @@
+{"commands":[
+ {"command":"file.insert_step","params":{"path":"../vendor/FreeCAD-library/Computing/SingleBoardComputers/Raspberry/Raspberry Pi Pico/Pico-R3.step","name":"Raspberry Pi Pico","up":"y","matrix":[1,0,0,0, 0,1,0,0, 0,0,1,0.5],"link":false}}
+]}

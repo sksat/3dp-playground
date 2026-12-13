@@ -1,0 +1,7 @@
+# vendor/FreeCAD-library の sparse-checkout パターン（git sparse-checkout --no-cone 形式）
+# 本体は約 3GB あるので、使うファイルだけを取得する。
+# 追加したら tools/setup_vendor.sh を再実行する。
+/Computing/SingleBoardComputers/Raspberry/Raspberry Pi 4B/*.step
+/Computing/SingleBoardComputers/Raspberry/Raspberry Pi 4B/*.stl
+/Computing/SingleBoardComputers/Raspberry/Raspberry Pi Pico/*.step
+/Computing/SingleBoardComputers/Raspberry/Raspberry Pi Pico/*.stl

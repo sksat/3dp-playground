@@ -13,6 +13,7 @@
 | [screw_post](screw_post/) | ネジポスト＋ナットポケット |
 | [tamiya_parts](tamiya_parts/) | タミヤ楽しい工作シリーズ互換パーツ |
 | [gridfinity](gridfinity/) | Gridfinity モジュラー収納システム |
+| [raspberry_pi](raspberry_pi/) | Raspberry Pi（5 / 4B / 3B / 3A+ / Zero / Pico）寸法・取付穴・フィットチェック用モデル |
 
 各ライブラリの詳細は `library_name/README.md` を参照。
 
