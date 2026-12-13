@@ -38,7 +38,7 @@ P = dict(
     rim_gap=0.3,                 # panels and end plates slide over the rims
     seam_gap=0.2,                # between split pieces: size error and elephant's foot
     psu_clr=0.8, psu_stop_clr=0.5,   # ATX PSUs vary about +-0.5 mm
-    dovetail_y=(-15.0, 17.0), dovetail_clr=0.25,   # clear of the back wall ears and the fan pads; flank clearance ~0.2 mm
+    dovetail_y=(-15.0, 17.0), dovetail_clr=0.15,   # clear of the back wall ears and the fan pads; 0.25 left 0.4 mm of play in a test print
     # 70 mm between the board's end (X 307) and the PSU's socket face, so its cables can leave straight and bend gently
     psu=(377.0, 517.0, -35.5, 50.5, 5.0, 155.0),   # rear face on the inside of the end plate, screwed through it
 )
@@ -331,7 +331,7 @@ def build():
     # backplate fan from X 164.5
     y_bands = ((iy0 + P["rim_gap"], -5.0), (7.0, 27.0))
     def tongue(xs, yc, grow=0.0):
-        # flanks flare about 22 deg: the 0.25 mm flank clearance then lets the seam open about 0.6 mm before they bear
+        # flanks flare about 22 deg; with 0.15 mm all round the seam opens about 0.25 mm before they bear (0.4 at 0.25)
         pts = [V(xs - 0.5, yc - 3.5 - grow, 0), V(xs + 12.0 + grow, yc - 8.5 - grow, 0),
                V(xs + 12.0 + grow, yc + 8.5 + grow, 0), V(xs - 0.5, yc + 3.5 + grow, 0)]
         return Part.Face(Part.makePolygon(pts + [pts[0]]))
