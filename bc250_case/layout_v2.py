@@ -5,6 +5,7 @@
 #
 # Case coordinates are the same as v1 (bc250_case.py): X along the board from the I/O end, Y across (heatsink side +Y),
 # Z up from the floor.
+import math
 import os
 
 import FreeCAD as App
@@ -110,6 +111,17 @@ def build(doc_name="layout_v2"):
     outer = Part.makeBox(ib.XMax + w, ib.YMin - ssd_top, z1 - z0 + 2 * w, V(0, ssd_top, z0 - w))
     fins = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] - HS["y0"] + 0.5, HS["z1"] - HS["z0"], V(HS["x0"], HS["y0"], HS["z0"]))
     put("intake_plenum", outer.cut(inner).cut(fins), (0.2, 0.5, 0.95), 40)
+    # The plenum is sealed (top, bottom, the wall over the heatsink, the case's end wall, the board), so all the fan's
+    # air has to leave through the fin inlet whatever way the fan faces. Two turning vanes in the space in front of
+    # the fins (over the I/O connectors and the M.2 SSD, X 21..47) bend the air from -Y into +X: quarter arcs that
+    # end at the fin inlet face, splitting it roughly in three.
+    vanes = []
+    for r, y_end in ((20.0, 19.0), (14.0, 11.5)):
+        yc = y_end + r
+        arc = Part.ArcOfCircle(Part.Circle(V(HS["x0"], yc, z0), V(0, 0, 1), r), math.radians(180), math.radians(270)).toShape()
+        sheet = arc.extrude(V(0, 0, z1 - z0))
+        vanes.append(sheet.makeOffsetShape(0.6, 0.01, fill=True))
+    put("intake_vanes", Part.makeCompound(vanes), (0.2, 0.5, 0.95), 20)
     # The PCB, the backplate and the board's parts carry on for 20 mm past the fins (to X 307), so the duct runs
     # straight there on the heatsink side, with the board itself as its fourth wall, and only widens past the board.
     eb = end.Shape.BoundBox
@@ -157,7 +169,7 @@ def build(doc_name="layout_v2"):
         if App.GuiUp:
             o.ViewObject.ShapeColor = colour
             o.ViewObject.Transparency = 85
-            o.ViewObject.Visibility = name.endswith("stepped")
+            o.ViewObject.Visibility = name.endswith("box")
         return o
     psu_in_y = pb.YMin - 12.0                                            # the PSU fan's breathing gap to the wall
     x_end = eb.XMax + 0.5
@@ -197,7 +209,7 @@ def build(doc_name="layout_v2"):
 
 
 STYLE = {  # name prefix -> (colour, transparency); applied in the GUI (a freecadcmd build saves no view properties)
-    "intake_plenum": ((0.2, 0.5, 0.95), 40), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
+    "intake_plenum": ((0.2, 0.5, 0.95), 40), "intake_vanes": ((0.2, 0.5, 0.95), 20), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
     "inside_": ((0.95, 0.55, 0.2), 85),
     "bc250_in": ((0.2, 0.5, 0.95), 0), "bc250_to_fins": ((0.2, 0.5, 0.95), 0), "bc250_fins": ((0.95, 0.55, 0.1), 0),
     "bc250_out": ((0.9, 0.15, 0.1), 0), "psu_in": ((0.4, 0.65, 1.0), 0), "psu_out": ((0.6, 0.3, 0.9), 0),
@@ -219,7 +231,7 @@ def style(doc):
     for lk in doc.getObject("Assembly").OutList:
         if lk.TypeId == "App::Link":
             lk.ViewObject.Visibility = True
-    doc.getObject("inside_box").ViewObject.Visibility = False
+    doc.getObject("inside_stepped").ViewObject.Visibility = False
     doc.getObject("Assembly").Group[0].ViewObject.Visibility = False      # the joints group
 
 
