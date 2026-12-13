@@ -51,7 +51,15 @@ def build(doc_name="layout_v2"):
     doc = App.newDocument(doc_name)
     path = os.path.join(HERE, doc_name + ".FCStd")
     doc.saveAs(path)                         # relative links need the document's own path
-    src = {n: App.openDocument(os.path.join(HERE, p)) for n, p in
+    # Linked documents are opened hidden: in the GUI every visible document gets its own 3D (OpenGL) view, and
+    # creating dozens of them at once has crashed FreeCAD here (Qt fatal while making a view's GL context).
+    def open_doc(rel):
+        path_ = os.path.abspath(os.path.join(HERE, rel))
+        for d in App.listDocuments().values():
+            if os.path.abspath(d.FileName) == path_:
+                return d
+        return App.openDocument(path_, hidden=True)
+    src = {n: open_doc(p) for n, p in
            (("board", "../bc250/bc250.FCStd"), ("fan", "parts/Fan_120x25.FCStd"), ("psu", "parts/Power_ATX.FCStd"))}
     App.setActiveDocument(doc_name)
     asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
@@ -184,6 +192,33 @@ def build(doc_name="layout_v2"):
     doc.recompute()
     doc.save()
     return doc
+
+
+STYLE = {  # name prefix -> (colour, transparency); applied in the GUI (a freecadcmd build saves no view properties)
+    "intake_plenum": ((0.2, 0.5, 0.95), 40), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
+    "inside_": ((0.95, 0.55, 0.2), 85),
+    "bc250_in": ((0.2, 0.5, 0.95), 0), "bc250_to_fins": ((0.2, 0.5, 0.95), 0), "bc250_fins": ((0.95, 0.55, 0.1), 0),
+    "bc250_out": ((0.9, 0.15, 0.1), 0), "psu_in": ((0.4, 0.65, 1.0), 0), "psu_out": ((0.6, 0.3, 0.9), 0),
+}
+
+
+def style(doc):
+    """Colours, transparency and which outline option shows; run in the GUI after a headless build, then save."""
+    for o in doc.Objects:
+        vo = getattr(o, "ViewObject", None)
+        if vo is None:
+            continue
+        if o in doc.getObject("Keep_out").Group:
+            vo.ShapeColor, vo.Transparency = (0.9, 0.2, 0.2), 80
+            continue
+        for k, (c, t) in STYLE.items():
+            if o.Name.startswith(k):
+                vo.ShapeColor, vo.Transparency = c, t
+    for lk in doc.getObject("Assembly").OutList:
+        if lk.TypeId == "App::Link":
+            lk.ViewObject.Visibility = True
+    doc.getObject("inside_box").ViewObject.Visibility = False
+    doc.getObject("Assembly").Group[0].ViewObject.Visibility = False      # the joints group
 
 
 if __name__ == "__main__":
