@@ -1,0 +1,3 @@
+{"commands":[
+ {"command":"file.insert_step","params":{"path":"../vendor/FreeCAD-library/Computing/SingleBoardComputers/Raspberry/Raspberry Pi 4B/Raspberry Pi 4B.step","name":"Raspberry Pi 4B","up":"y","matrix":[1,0,0,0, 0,1,0,0, 0,0,1,1.6],"link":false}}
+]}

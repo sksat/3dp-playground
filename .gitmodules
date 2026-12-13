@@ -1,0 +1,4 @@
+[submodule "vendor/FreeCAD-library"]
+	path = vendor/FreeCAD-library
+	url = https://github.com/FreeCAD/FreeCAD-library.git
+	update = none
