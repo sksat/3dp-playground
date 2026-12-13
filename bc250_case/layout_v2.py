@@ -115,8 +115,9 @@ def build(doc_name="layout_v2"):
     funnel_in = [V(ib.XMin, ib.YMin, 0), V(ib.XMax, ib.YMin, 0), V(HS["x0"] + 0.5, HS["y1"] + 0.8, 0),
                  V(HS["x0"], HS["y1"] + 0.8, 0), V(HS["x0"], Y_SSD, 0), V(X_IO, Y_SSD, 0), V(X_IO, 36.0, 0)]
     walls = []
-    # walls thickened away from the air, except along the I/O connectors, where the wall stands on the air side
-    for p_, q_ in ((funnel_in[6], funnel_in[0]), (funnel_in[6], funnel_in[5]), (funnel_in[1], funnel_in[2])):
+    # the I/O-side walls are thickened on the air side (off the connectors and inside the end wall at X 0), the other
+    # one away from the air
+    for p_, q_ in ((funnel_in[0], funnel_in[6]), (funnel_in[6], funnel_in[5]), (funnel_in[1], funnel_in[2])):
         dv = q_ - p_
         n = V(-dv.y, dv.x, 0).normalize() * w                         # outward of the funnel
         f = Part.Face(Part.makePolygon([p_, q_, q_ + n, p_ + n, p_])).extrude(V(0, 0, z1 - z0 + 2 * w))
@@ -128,7 +129,8 @@ def build(doc_name="layout_v2"):
         pl_.translate(V(0, 0, zp))
         walls.append(pl_)
     fins_box = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] + 0.4 - 2.0, 122.0, V(HS["x0"], 2.0, 3.0))
-    funnel = Part.makeCompound(walls).cut([Part.makeBox(30, 8, 8, V(14, 3, 115.0)), fins_box])    # clear of the TPM header, the fins
+    fan_box = Part.makeBox(ib.XLength, ib.YLength, ib.ZLength, V(ib.XMin, ib.YMin, ib.ZMin))
+    funnel = Part.makeCompound(walls).cut([Part.makeBox(30, 8, 8, V(14, 3, 115.0)), fins_box, fan_box])    # clear of the TPM header, the fins, the fan
     put("intake_funnel", funnel, (0.2, 0.5, 0.95), 40)
     # The PCB, the backplate and the board's parts carry on for 20 mm past the fins (to X 307), so the duct runs
     # straight there on the heatsink side, with the board itself as its fourth wall, and only widens past the board.
@@ -168,18 +170,13 @@ def build(doc_name="layout_v2"):
     zone("psu_intake", pb.XMin, pb.XMax, pb.YMin - 12.0, pb.YMin, pb.ZMin, pb.ZMax)  # in front of the PSU fan
     zone("spare_cable_storage", pb.XMax + 55.0, BOARD_END_X, pb.YMin, -34.0, 5.0, 115.0)       # clear of the optional back fan
     zone("back_fan_optional", pb.XMax + 5.0, pb.XMax + 125.0, -31.5, -6.5, 4.0, 124.0)  # left free for a GDDR6 fan later, past the PSU
-    # case inside, derived from the parts and the keep-out zones: a box whose I/O-end corner on the heatsink side is
-    # cut along the funnel's I/O-side wall (so the I/O bracket and the PSU's rear stay on the flat end wall at X 0),
-    # and whose heatsink side steps back in a slant behind the intake fan to the end fan's edge
+    # case inside, derived from the parts and the keep-out zones: a plain box, flat on every side (a slant behind the
+    # intake fan and a jog at the I/O end made the sides look uneven)
     outl = doc.addObject("App::DocumentObjectGroup", "Case_inside")
     y_psu = pb.YMin - 12.0                                               # the PSU fan's breathing gap to the wall
     x_end = eb.XMax + 0.5
     y_fan = ib.YMax + 0.5
-    y_tail = eb.YMax + 4.0
-    k = (funnel_in[0].y - funnel_in[6].y) / (funnel_in[0].x - funnel_in[6].x)
-    y_at0 = funnel_in[6].y + k * (0.0 - funnel_in[6].x) + 1.5        # the funnel wall's line at the end wall, plus the wall
-    plan = [V(0, y_psu, 0), V(x_end, y_psu, 0), V(x_end, y_tail, 0), V(ib.XMax + 40.0, y_tail, 0), V(ib.XMax + 1.0, y_fan, 0),
-            V(ib.XMin - 2.5, y_fan, 0), V(ib.XMin - 2.5, ib.YMin - 2.5, 0), V(0, y_at0, 0)]
+    plan = [V(0, y_psu, 0), V(x_end, y_psu, 0), V(x_end, y_fan, 0), V(0, y_fan, 0)]
     top = 180.0                                                          # board power plugs (Z 175) and the PCIe cable
     shell = Part.Face(Part.makePolygon(plan + [plan[0]])).extrude(V(0, 0, top))
     o = doc.addObject("Part::Feature", "case_inside")
