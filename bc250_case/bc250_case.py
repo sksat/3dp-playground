@@ -189,7 +189,8 @@ def build():
     for z in (125.0 - 93.5, 125.0 - 103.5):
         fastener("IUTHeatInsert", "M3", (298.5, 0.0, z), (0, -1, 0), group="board")
         fastener("ISO7045", "M3", (298.5, t, z), (0, -1, 0), "6", group="board")
-    rb = box(289.0, -14.0, 0.0, 306.0, -0.01, 38.5).cut(   # backplate returns above Z 39
+    # ends at the second floor seam, so nothing of it stands over that seam's dovetail socket in the next tray
+    rb = box(289.0, -14.0, 0.0, P["split_tray"][1] - P["seam_gap"] / 2, -0.01, 38.5).cut(   # backplate returns above Z 39
         [cyl((298.5, 0.5, z), ins_d, ins_l + 0.5, (0, -1, 0)) for z in (125.0 - 93.5, 125.0 - 103.5)])
     tray = tray.fuse(rb)
     for x0 in (px0 + 2.0, px1 - 17.0):
@@ -362,8 +363,9 @@ def build():
                 Part.Face(Part.makePolygon([V(xs - 9.0, yb - 1.2, zb + 1.2), V(xs - 9.0, yb, zb + 2.4), V(xs - 9.0, yb + 1.2, zb + 1.2),
                                             V(xs - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
             y0, y1 = sorted((y_wall, y_wall - side * 12.0))
-            le = box(xs - 8.0, y0, band_z - 0.01, xs - sg, y1, 18.0)
-            re_ = box(xs + sg, y0, band_z - 0.01, xs + 8.0, y1, 18.0)
+            # from the floor up: where the floor is not thickened (by the heatsink wall) an ear from band_z would float
+            le = box(xs - 8.0, y0, -0.01, xs - sg, y1, 18.0)
+            re_ = box(xs + sg, y0, -0.01, xs + 8.0, y1, 18.0)
             r_ = 3.35
             nut_p = Part.Face(Part.makePolygon([V(xs + 5.6, yb + r_ * math.cos(math.radians(a_)), zb + r_ * math.sin(math.radians(a_)))
                                                 for a_ in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
