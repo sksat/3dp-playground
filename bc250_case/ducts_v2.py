@@ -113,10 +113,79 @@ def exhaust_duct():
     return duct
 
 
+# intake funnel: from the intake fan (on the heatsink-side wall at the I/O end, X 0..121, inner face Y 75, blowing -Y)
+# down to the space in front of the fin inlet, and along the M.2 SSD into the inlet.
+#   - I/O-side wall: an S-curve from the fan's front edge (X 0) to the I/O connectors' face (X 21.8), leaving and
+#     arriving vertical, then straight down the connectors' face and round a small fillet onto the SSD's top
+#   - far wall: an S-curve from the fan's rear edge (X 121) to the heatsink's leading corner (X 47.5), leaving and
+#     arriving vertical, so the air arrives at the fin inlet heading down and turns +X there
+#   - flat top and bottom plates at the fan's height; the board and the SSD are its floor
+#   Printed in two pieces with no support: the body (bottom plate and walls, standing on the plate) and the lid (the top
+#   plate, laid on the walls' top edges).
+PI = dict(
+    fan_x=(0.0, 121.0), fan_in_y=75.0, z=(4.5, 124.5),
+    x_io=22.6,             # wall centre line: the wall's air-side face at X 21.8, clear of the connectors (X 21, Y 24.6)
+    y_io_end=36.0,         # where the I/O-side S-curve reaches the connectors' face
+    y_ssd=7.6,             # just above the M.2 SSD (top Y 6.8)
+    fillet=5.0,            # I/O-side wall onto the SSD
+    x_hs=47.5, y_hs=28.4,  # the heatsink's leading top corner (fins from X 47, top Y 27.6), just clear of it
+    wall=1.6, plate=2.0,
+    tpm=(14.0, 34.0, 10.6, 115.0, 122.0),                  # 2x7 TPM header on the board: X0, X1, Ymax, Z0, Z1
+)
+
+
+def _s_curve(p0, p1, n=24):
+    """Points from p0 to p1 (x, y) along a curve that leaves and arrives parallel to Y (smoothstep in x over y)."""
+    return [(p0[0] + (p1[0] - p0[0]) * smooth(k / n), p0[1] + (p1[1] - p0[1]) * k / n) for k in range(n + 1)]
+
+
+def _spline(pts):
+    bs = Part.BSplineCurve()
+    bs.interpolate([V(x, y, 0) for x, y in pts])
+    return bs.toShape()
+
+
+def intake_funnel():
+    import math
+    q = PI
+    z0, z1, w, tp = q["z"][0], q["z"][1], q["wall"], q["plate"]
+    r = q["fillet"]
+    left_pts = _s_curve((q["fan_x"][0], q["fan_in_y"]), (q["x_io"], q["y_io_end"]))
+    left_pts += [(q["x_io"], y) for y in (q["y_io_end"] - 8.0, q["y_ssd"] + r + 4.0, q["y_ssd"] + r)]
+    left_pts += [(q["x_io"] + r - r * math.cos(math.radians(a)), q["y_ssd"] + r - r * math.sin(math.radians(a))) for a in (30, 60, 90)]
+    right_pts = _s_curve((q["fan_x"][1], q["fan_in_y"]), (q["x_hs"], q["y_hs"]))
+    left, right = _spline(left_pts), _spline(right_pts)
+    def sheet(edge):
+        f = Part.Wire(edge).makeOffset2D(w / 2, 0, True, False, False)
+        f.translate(V(0, 0, z0))
+        return f.extrude(V(0, 0, z1 - z0))
+    # plates: the region between the walls, down to the SSD and the fin inlet
+    pa, pb = left.Vertexes[-1].Point, right.Vertexes[-1].Point
+    pc, pd = right.Vertexes[0].Point, left.Vertexes[0].Point
+    corner = V(q["x_hs"] - 0.5, q["y_ssd"], 0)
+    edges = [left, Part.LineSegment(pa, corner).toShape(), Part.LineSegment(corner, pb).toShape(), right.reversed(),
+             Part.LineSegment(pc, pd).toShape()]
+    plate_face = Part.Face(Part.Wire(Part.__sortEdges__(edges)))
+    bottom = plate_face.extrude(V(0, 0, tp)); bottom.translate(V(0, 0, z0 - tp))
+    lid = plate_face.extrude(V(0, 0, tp)); lid.translate(V(0, 0, z1))
+    body = bottom.fuse([sheet(left), sheet(right)]).removeSplitter()
+    x0, x1, ym, tz0, tz1 = q["tpm"]
+    tpm = Part.makeBox(x1 - x0, ym + 2.0, tz1 - tz0, V(x0, -2.0, tz0))
+    fins = Part.makeBox(240.0, 27.6 + 0.4 - 2.0, 122.0, V(47.0, 2.0, 3.0))
+    fan = Part.makeBox(q["fan_x"][1] - q["fan_x"][0] + 4, 30.0, z1 - z0 + 10, V(q["fan_x"][0] - 2, q["fan_in_y"], z0 - 5))
+    outside = Part.makeBox(50.0, 200.0, 200.0, V(-50.0, -50.0, -20.0))              # beyond the case's end wall (X 0)
+    return body.cut([tpm, fins, fan, outside]), lid.cut([tpm, fins, fan, outside])
+
+
 def write(out_dir=os.path.join(HERE, "print")):
-    shape = exhaust_duct()
-    path = os.path.join(out_dir, "duct_exhaust_v2.FCStd")
-    name = "duct_exhaust_v2"
+    body, lid = intake_funnel()
+    for n, sh in (("duct_intake_v2_body", body), ("duct_intake_v2_lid", lid)):
+        _save(out_dir, n, sh)
+    return _save(out_dir, "duct_exhaust_v2", exhaust_duct())
+
+
+def _save(out_dir, name, shape):
+    path = os.path.join(out_dir, name + ".FCStd")
     doc = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == path), None)
     if doc is None:
         doc = App.newDocument(name)
@@ -127,7 +196,7 @@ def write(out_dir=os.path.join(HERE, "print")):
     doc.recompute()
     doc.saveAs(path) if os.path.abspath(doc.FileName or "") != path else doc.save()
     b = shape.BoundBox
-    print("duct_exhaust_v2", shape.isValid(), len(shape.Solids), [round(v, 1) for v in (b.XLength, b.YLength, b.ZLength)],
+    print(name, shape.isValid(), len(shape.Solids), [round(v, 1) for v in (b.XLength, b.YLength, b.ZLength)],
           "volume cm3", round(shape.Volume / 1000, 1))
     return doc
 
