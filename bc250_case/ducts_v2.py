@@ -13,6 +13,7 @@
 #
 # Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes print/duct_exhaust_v2.FCStd.
 import os
+import uuid
 
 import FreeCAD as App
 import Part
@@ -189,6 +190,7 @@ def _save(out_dir, name, shape):
     doc = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == path), None)
     if doc is None:
         doc = App.newDocument(name)
+        doc.Uid = str(uuid.uuid4())   # FreeCAD 26.3 gives every new document the same Uid; two open at once loop forever
         body = doc.addObject("Part::Feature", "Body")
     else:
         body = doc.getObject("Body")

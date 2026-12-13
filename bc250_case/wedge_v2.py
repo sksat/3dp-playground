@@ -6,6 +6,7 @@
 # Builds wedge_v2.FCStd from layout_v2.FCStd (open it first, or let this open it). Run in the FreeCAD GUI.
 import math
 import os
+import uuid
 
 import FreeCAD as App
 import Part
@@ -35,6 +36,7 @@ def build(doc_name="wedge_v2"):
     if doc_name in App.listDocuments():
         App.closeDocument(doc_name)
     doc = App.newDocument(doc_name)
+    doc.Uid = str(uuid.uuid4())   # FreeCAD 26.3 gives every new document the same Uid; two open at once loop forever
     doc.saveAs(os.path.join(HERE, doc_name + ".FCStd"))
 
     def link(name, srcname, extra=App.Placement()):

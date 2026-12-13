@@ -7,6 +7,7 @@
 # Z up from the floor.
 import math
 import os
+import uuid
 
 import FreeCAD as App
 import Part
@@ -34,7 +35,7 @@ INTAKE_X0 = 0.0
 INTAKE_Y_OUT = 100.0                         # outer face of the fan (the case wall goes here)
 X_IO, Y_SSD = 21.8, 7.6                      # face of the I/O connectors; just above the M.2 SSD (top Y 6.8)
 # exhaust: duct from the fin outlet to the end fan, then straight out
-DUCT_L = 80.0                                # widening length past the board's end
+DUCT_L = 90.0                                # widening length past the board's end (as ducts_v2.py)
 # PSU: back side, rear (AC inlet, switch, exhaust) at the I/O end, its fan facing the outer wall
 PSU_Y_IN = -5.5                              # the PSU's metal side against the backplate (Y -4.5), 1 mm apart
 PSU_T = 86.0
@@ -56,6 +57,7 @@ def build(doc_name="layout_v2"):
     if doc_name in App.listDocuments():
         App.closeDocument(doc_name)
     doc = App.newDocument(doc_name)
+    doc.Uid = str(uuid.uuid4())   # FreeCAD 26.3 gives every new document the same Uid; two open at once loop forever
     path = os.path.join(HERE, doc_name + ".FCStd")
     doc.saveAs(path)                         # relative links need the document's own path
     # Linked documents are opened hidden: in the GUI every visible document gets its own 3D (OpenGL) view, and
@@ -131,7 +133,7 @@ def build(doc_name="layout_v2"):
     fins_box = Part.makeBox(HS["x1"] - HS["x0"], HS["y1"] + 0.4 - 2.0, 122.0, V(HS["x0"], 2.0, 3.0))
     fan_box = Part.makeBox(ib.XLength, ib.YLength, ib.ZLength, V(ib.XMin, ib.YMin, ib.ZMin))
     funnel = Part.makeCompound(walls).cut([Part.makeBox(30, 8, 8, V(14, 3, 115.0)), fins_box, fan_box])    # clear of the TPM header, the fins, the fan
-    put("intake_funnel", funnel, (0.2, 0.5, 0.95), 40)
+    # (the funnel above is the outline the real parts follow; the parts themselves come from ducts_v2.py, linked below)
     # The PCB, the backplate and the board's parts carry on for 20 mm past the fins (to X 307), so the duct runs
     # straight there on the heatsink side, with the board itself as its fourth wall, and only widens past the board.
     eb = end.Shape.BoundBox
@@ -146,7 +148,13 @@ def build(doc_name="layout_v2"):
     diff_i = Part.makeLoft([rect(xb - 0.1, yb, HS["y1"] + c, HS["z0"] - c, HS["z1"] + c), rect(eb.XMin + 0.1, eb.YMin, eb.YMax, eb.ZMin, eb.ZMax)], True, True)
     # the 2x8 header J4003 stands on the board's top edge at X 296..301, just above the fins: notch the top wall
     j4003 = Part.makeBox(6.0, 12.5, 21.0, V(295.5, -1.9, 123.7))
-    put("exhaust_duct", straight_o.cut(straight_i).fuse(diff_o.cut(diff_i)).cut(j4003), (0.95, 0.6, 0.15), 30)
+    # the real ducts (ducts_v2.py, in case coordinates) replace the stand-ins
+    for part, colour in (("duct_intake_v2_body", (0.2, 0.5, 0.95)), ("duct_intake_v2_lid", (0.5, 0.75, 1.0)),
+                         ("duct_exhaust_v2", (0.95, 0.6, 0.15))):
+        pd = open_doc(os.path.join("print", part + ".FCStd"))
+        lk = link(part, pd.getObject("Body"), App.Placement())
+        g_ = joints.newObject("App::FeaturePython", "Ground_" + part)
+        JointObject.GroundedJoint(g_, lk)
     # PCIe 8-pin from the PSU front over the board's top edge into J1000 (X 225..243), plugged from above
     pb = psu.Shape.BoundBox
     pts = [V(pb.XMax + 5, (pb.YMin + pb.YMax) / 2, 40), V(pb.XMax + 25, (pb.YMin + pb.YMax) / 2, 40),
@@ -207,7 +215,7 @@ def build(doc_name="layout_v2"):
 
 
 STYLE = {  # name prefix -> (colour, transparency); applied in the GUI (a freecadcmd build saves no view properties)
-    "intake_funnel": ((0.2, 0.5, 0.95), 40), "exhaust_duct": ((0.95, 0.6, 0.15), 30), "pcie_cable": ((0.95, 0.85, 0.1), 0),
+    "pcie_cable": ((0.95, 0.85, 0.1), 0),
     "case_inside": ((0.95, 0.55, 0.2), 85),
     "bc250_in": ((0.2, 0.5, 0.95), 0), "bc250_to_fins": ((0.2, 0.5, 0.95), 0), "bc250_fins": ((0.95, 0.55, 0.1), 0),
     "bc250_out": ((0.9, 0.15, 0.1), 0), "psu_in": ((0.4, 0.65, 1.0), 0), "psu_out": ((0.6, 0.3, 0.9), 0),
@@ -226,9 +234,14 @@ def style(doc):
         for k, (c, t) in STYLE.items():
             if o.Name.startswith(k):
                 vo.ShapeColor, vo.Transparency = c, t
+    duct_colours = {"duct_intake_v2_body": ((0.2, 0.5, 0.95), 30), "duct_intake_v2_lid": ((0.5, 0.75, 1.0), 60),
+                    "duct_exhaust_v2": ((0.95, 0.6, 0.15), 30)}
     for lk in doc.getObject("Assembly").OutList:
         if lk.TypeId == "App::Link":
             lk.ViewObject.Visibility = True
+            if lk.Name in duct_colours:                                     # display only: the part files are not saved
+                tvo = lk.LinkedObject.ViewObject
+                tvo.ShapeColor, tvo.Transparency = duct_colours[lk.Name]
     doc.getObject("Assembly").Group[0].ViewObject.Visibility = False      # the joints group
 
 
