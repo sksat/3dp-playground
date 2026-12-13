@@ -427,12 +427,15 @@ COLORS = {"tray": (0.85, 0.85, 0.88), "top": (0.85, 0.85, 0.88), "end": (0.3, 0.
 def write_print_parts(out_dir):
     """Regenerate print/<name>.FCStd. Each file holds an App::Part named like the file, which the assembly links to."""
     import os
+import uuid
     shapes = build()
     for name, shape in shapes.items():
         path = os.path.join(out_dir, f"{name}.FCStd")
         doc = next((d for d in App.listDocuments().values() if d.FileName == path), None)
         if doc is None:
             doc = App.openDocument(path) if os.path.exists(path) else App.newDocument(name)
+            if not os.path.exists(path):
+                doc.Uid = str(uuid.uuid4())   # FreeCAD 26.3 gives every new document the same Uid
         part = next((o for o in doc.Objects if o.TypeId == "App::Part"), None)
         if part is None:
             part = doc.addObject("App::Part", name)
