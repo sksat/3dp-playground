@@ -27,10 +27,11 @@ FAN_T = 25.0
 FAN_ZC = (HS["z0"] + HS["z1"]) / 2          # fans centred on the fins' height
 
 # intake: fan on the heatsink side at the I/O end, blowing in (-Y); the plenum turns the air into the fin inlet
-# Option A of the intake study (intake_codex_v2.FCStd): the fan sticks out 34 mm past the I/O end, so that less of
-# it sits over the heatsink's closed top, and blows -Y into a funnel that narrows onto the space in front of the fins
-INTAKE_X0 = -34.0
-INTAKE_Y_OUT = 115.0                         # outer face of the fan (the case wall goes here)
+# The intake fan sits on the heatsink-side wall at the I/O end, flush with the end wall (sticking it out past the I/O
+# end, as option A of intake_codex_v2.FCStd did, looked out of place), and blows -Y into a funnel that narrows onto
+# the space in front of the fins
+INTAKE_X0 = 0.0
+INTAKE_Y_OUT = 100.0                         # outer face of the fan (the case wall goes here)
 X_IO, Y_SSD = 21.8, 7.6                      # face of the I/O connectors; just above the M.2 SSD (top Y 6.8)
 # exhaust: duct from the fin outlet to the end fan, then straight out
 DUCT_L = 80.0                                # widening length past the board's end
