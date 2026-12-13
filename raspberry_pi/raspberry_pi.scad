@@ -5,8 +5,9 @@
 // 使用ネジ: M2.5（取付穴 φ2.7 x4）
 // 依存: vendor/FreeCAD-library（3D モデル。取得: tools/setup_vendor.sh）
 //
-// 座標系（公式メカニカル図面・NopSCADlib と同じ）:
-//   原点 = 基板左下の角、基板裏面が Z=0、部品面が +Z
+// 座標系（XY は公式メカニカル図面と同じ）:
+//   原点 = 基板左下の角、基板裏面が Z=0、部品面が +Z（Z の基準はこのライブラリの選択）
+//   注意: NopSCADlib の pcb(RPI4) は基板中心が原点・基板表面が Z=0 で、これとは異なる
 //   Y=0 の辺: USB-C / micro HDMI / オーディオ
 //   Y=56 の辺: GPIO ヘッダ
 //   X=85 の辺: USB / Ethernet
