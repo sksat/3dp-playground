@@ -66,6 +66,7 @@ plug_type = "htc";         // [htc:HTC 純正, valve:Valve 純正] 電源プラ�
 plug_cable_len = 20;       // 表示するケーブルの根元の長さ（実物は曲がる）
 plug_angle = 0;            // [0:5:355] プラグの向き（本体に対して 0 = 下、90 = -X、180 = 上、270 = +X。roll を付けたときは -roll でケーブルが真下）
 print_orientation = false; // true: 壁に当たる面を下にして出力（印刷用）
+print_support_blockers = false; // print_orientation と併用: 台の代わりに止め具のポケットを覆うサポートブロッカーを出力（make slice 用）
 explode = 0;               // [0:5:80] 分解図: 部品を組み付ける向きに離す距離
 
 /* [角度・位置] */
@@ -301,7 +302,14 @@ module mount_bolt() {
 if (print_orientation) {
     // 壁に当たる面（Y = wall_back_y）を Z = 0 に
     rotate([-90, 0, 0]) translate([0, -wall_back_y, 0])
-        color("white") wall_mount();
+        if (print_support_blockers)
+            // ポケットの天井は 26mm 角のブリッジで刷れるので、中にサポートを立てさせない
+            at_anchors() {
+                w = pbst2_size()[0] + pocket_clearance * 2 + 1;
+                translate([-w / 2, -w / 2, 0]) cube([w, w, pbst2_height() + 0.2]);
+            }
+        else
+            color("white") wall_mount();
 } else {
     // 分解図: 台は壁から explode 離れ、本体とボルトは台に対して棚の上下に explode 離れる
     mount_move = [0, -explode, 0];

@@ -88,6 +88,32 @@ bs2_power_plug_htc(head_len = 18);                // 寸法を個別に変える
 底面インサートに下から 1/4"-20 ボルトで固定して `tilt`（既定 30°）だけ下に、`pan`（既定 45°、±45°）だけ横に向け、`roll`（既定 0°、±45°）だけ左右に傾ける。側板は棚の側面の全長に沿い、壁へはまっすぐ延ばすので、横に向けても壁からの出幅は小さい。背面と壁の間は中央が抜けていて、電源ケーブルを下に垂らせる。棚の前端と左右には、ボルトを締める前に本体が滑り落ちないよう高さ 3 mm の止めがある。`explode` を上げると分解図になる（プリセット「分解図」）。
 壁板の裏に止め具を埋めるポケットがあり、前からビスで留める。壁に当たる面を下にして印刷する（`print_orientation = true`）
 
+### 壁掛け台のスライスと印刷
+
+```bash
+make -C steamvr_base_station slice   # models/slice/bs2_wall_mount.gcode.3mf
+```
+
+OrcaSlicer の CLI でスライスする。既定は Bambu Lab A1 mini 0.4 mm、0.20mm Standard、Generic PETG、
+Textured PEI Plate、ツリーサポート（自動）。部品はベッドの中央（90, 90）に置く。
+止め具のポケットの天井はブリッジで刷れるので、ポケットの中にはサポートを立てない（サポートブロッカーを 3MF に入れる）。
+変数で変えられる: `MACHINE`, `PROCESS`, `FILAMENT`（Bambu Studio のプリセット名）, `BED`, `SUPPORT`, `BED_CENTER`。
+
+```bash
+make -C steamvr_base_station slice FILAMENT="Bambu PETG HF @BBL A1M" PROCESS="0.24mm Draft @BBL A1M"
+```
+
+OrcaSlicer 同梱のプロファイルは独自形式なので、Bambu Studio の JSON プリセット（`BBL_PROFILES`、既定
+`/opt/bambustudio-bin/resources/profiles/BBL`）を [tools/bbl_profile.py](../tools/bbl_profile.py) で 1 ファイルにまとめて渡す。
+3MF は [tools/orca_project_3mf.py](../tools/orca_project_3mf.py) で作る。
+
+印刷（`bambu` CLI、LAN 接続。steamvr_base_station/ で実行）: 送る前に `--dry-run` で内容を確認する。
+
+```bash
+bambu job start --upload models/slice/bs2_wall_mount.gcode.3mf --dry-run
+bambu job start --upload models/slice/bs2_wall_mount.gcode.3mf --confirm
+```
+
 ## FreeCAD / SolidCraft
 
 ```bash
