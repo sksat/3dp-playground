@@ -85,7 +85,7 @@ bs2_power_plug_htc(head_len = 18);                // 寸法を個別に変える
 `plug_type` でプラグの種類を選ぶ。Valve 版のときは下向きのプラグを逃がす切り欠きを入れる。HTC 版のケーブルは置き台の後端より後ろを通るので不要）
 
 例: [examples/bs2_wall_mount.scad](examples/bs2_wall_mount.scad)（壁掛け台。マジッククロス8 Jフック（ピン固定、[magic_cross_8_hook](../magic_cross_8_hook/)）で壁に付け、
-底面インサートに下から 1/4"-20 ボルトで固定して `tilt`（既定 30°）だけ下に向ける。背面と壁の間は中央が抜けていて、電源ケーブルを下に垂らせる。
+底面インサートに下から 1/4"-20 ボルトで固定して `tilt`（既定 30°）だけ下に、`pan`（既定 0°、±45°）だけ横に向ける。背面と壁の間は中央が抜けていて、電源ケーブルを下に垂らせる。
 壁に当たる面を下にして印刷する（`print_orientation = true`）
 
 ## FreeCAD / SolidCraft
