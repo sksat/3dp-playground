@@ -14,6 +14,7 @@
 | [tamiya_parts](tamiya_parts/) | タミヤ楽しい工作シリーズ互換パーツ |
 | [gridfinity](gridfinity/) | Gridfinity モジュラー収納システム |
 | [raspberry_pi](raspberry_pi/) | Raspberry Pi（5 / 4B / 3B / 3A+ / Zero / Pico）寸法・取付穴・フィットチェック用モデル |
+| [steamvr_base_station](steamvr_base_station/) | SteamVR Base Station 2.0 寸法・1/4"-20 取付位置・フィットチェック用モデル（Valve 公式 CAD） |
 
 各ライブラリの詳細は `library_name/README.md` を参照。
 
