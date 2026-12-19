@@ -37,7 +37,7 @@ P = dict(
     fan_zc=64.5,           # the end fan's centre height (the fins' middle)
     flange_t=3.0,
     rear_holes=((298.5, 21.5), (298.5, 31.5)),             # the board's original rear-bracket holes (X, Z)
-    insert_d=4.2, insert_l=6.0,
+    insert_d=4.2, insert_l=6.0, m3_clear=3.4,
     j4003=(295.5, 301.5, 123.7),                           # 2x8 header on the board's top edge, above the fins
 )
 
@@ -121,6 +121,10 @@ def exhaust_duct():
 #   - far wall: an S-curve from the fan's rear edge (X 121) to the heatsink's leading corner (X 47.5), leaving and
 #     arriving vertical, so the air arrives at the fin inlet heading down and turns +X there
 #   - flat top and bottom plates at the fan's height; the board and the SSD are its floor
+#   - held like the exhaust duct: a flange at the fan face takes the fan's four screws (through the case wall and the
+#     fan, nuts inside the funnel). Its opening is open to the top above where the circle would overhang more than
+#     45 deg, since the flange stands upright when the body prints. Two pins on the floor locate the bottom plate.
+#   - the lid is screwed into two bosses outside the walls (heat-set inserts from the top)
 #   Printed in two pieces with no support: the body (bottom plate and walls, standing on the plate) and the lid (the top
 #   plate, laid on the walls' top edges).
 PI = dict(
@@ -132,6 +136,9 @@ PI = dict(
     x_hs=47.5, y_hs=28.4,  # the heatsink's leading top corner (fins from X 47, top Y 27.6), just clear of it
     wall=1.6, plate=2.0,
     tpm=(14.0, 34.0, 10.6, 115.0, 122.0),                  # 2x7 TPM header on the board: X0, X1, Ymax, Z0, Z1
+    fan_xc=60.5, flange_t=3.0,
+    pins=((35.0, 20.0), (80.0, 60.0)), pin_d=4.0, pin_hole_d=4.3,   # floor pins into the bottom plate
+    boss_d=8.0, boss_at=0.5,          # lid bosses outside each wall, at this fraction along its S-curve
 )
 
 
@@ -169,7 +176,40 @@ def intake_funnel():
     plate_face = Part.Face(Part.Wire(Part.__sortEdges__(edges)))
     bottom = plate_face.extrude(V(0, 0, tp)); bottom.translate(V(0, 0, z0 - tp))
     lid = plate_face.extrude(V(0, 0, tp)); lid.translate(V(0, 0, z1))
-    body = bottom.fuse([sheet(left), sheet(right)]).removeSplitter()
+    body = bottom.fuse([sheet(left), sheet(right)])
+    # flange at the fan face, opening open to the top where the circle would overhang more than 45 deg
+    xc, zc, ft = q["fan_xc"], (z0 + z1) / 2, q["flange_t"]
+    y_f = q["fan_in_y"] - ft
+    ro = P["fan_open"] / 2
+    flange = Part.makeBox(q["fan_x"][1] - q["fan_x"][0] - 1.0, ft, z1 - z0, V(q["fan_x"][0] + 0.5, y_f, z0))
+    hw, zh = ro * math.sin(math.radians(45)), zc + ro * math.cos(math.radians(45))
+    flange = flange.cut([Part.makeCylinder(ro, ft + 2, V(xc, y_f - 1, zc), V(0, 1, 0)),
+                         Part.makeBox(2 * hw, ft + 2, z1 - zh + 1, V(xc - hw, y_f - 1, zh))])
+    sp = P["fan_pitch"] / 2
+    flange = flange.cut([Part.makeCylinder(P["fan_hole"] / 2, ft + 2, V(xc + dx, y_f - 1, zc + dz), V(0, 1, 0))
+                         for dx in (-sp, sp) for dz in (-sp, sp)])
+    # lid bosses: outside each wall, tangent to it, from the bottom plate's underside to the walls' top
+    bosses, lid_holes = [], []
+    for edge in (left, right):
+        u = edge.FirstParameter + (edge.LastParameter - edge.FirstParameter) * q["boss_at"]
+        pt, tg = edge.valueAt(u), edge.tangentAt(u)
+        n = V(-tg.y, tg.x, 0)
+        if plate_face.isInside(pt + n * 3.0, 0.01, True):
+            n = n * -1
+        c = pt + n * (w / 2 + q["boss_d"] / 2 - 0.5)
+        bosses.append(Part.makeCylinder(q["boss_d"] / 2, z1 - z0 + tp, V(c.x, c.y, z0 - tp)).cut(
+            Part.makeCylinder(P["insert_d"] / 2, P["insert_l"] + 0.5, V(c.x, c.y, z1 - P["insert_l"]))))
+        # the lid reaches out over the boss: a disc joined to the plate by a strip across the wall
+        rb = q["boss_d"] / 2
+        side = V(-n.y, n.x, 0) * rb
+        strip = Part.Face(Part.makePolygon([V(p_.x, p_.y, z1) for p_ in (pt - n * 2 + side, c + side, c - side, pt - n * 2 - side,
+                                                                           pt - n * 2 + side)])).extrude(V(0, 0, tp))
+        lid = lid.fuse([Part.makeCylinder(rb, tp, V(c.x, c.y, z1)), strip.common(Part.makeCylinder(60, tp, V(c.x, c.y, z1)))])
+        lid_holes.append(Part.makeCylinder(P["m3_clear"] / 2, tp + 2, V(c.x, c.y, z1 - 1)))
+    lid = lid.cut(lid_holes)
+    body = body.fuse([flange] + bosses)
+    body = body.cut([Part.makeCylinder(q["pin_hole_d"] / 2, tp + 2, V(x, y, z0 - tp - 1)) for x, y in q["pins"]])
+    body = body.removeSplitter()
     x0, x1, ym, tz0, tz1 = q["tpm"]
     tpm = Part.makeBox(x1 - x0, ym + 2.0, tz1 - tz0, V(x0, -2.0, tz0))
     fins = Part.makeBox(240.0, 27.6 + 0.4 - 2.0, 122.0, V(47.0, 2.0, 3.0))

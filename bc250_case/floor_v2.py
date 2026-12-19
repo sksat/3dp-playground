@@ -14,11 +14,15 @@
 import os
 import uuid
 
+import sys
+
 import FreeCAD as App
 import Part
 
 V = App.Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ducts_v2  # noqa: E402
 
 P = dict(
     wall=3.0, corner_r=4.0,
@@ -117,10 +121,14 @@ def tray(ducts=None):
     cuts += [cyl((ix1 - 1, eyc + d, P["fan_zc"] - s), P["fan_hole"], w + 2, (1, 0, 0)) for d in (-s, s)]
     floor = floor.cut(cuts)
 
-    # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3)
+    # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3), and the pins
+    # that locate the funnel (into holes in its bottom plate, ducts_v2.PI)
     if ducts:
         body, exhaust = ducts
-        floor = floor.fuse([_pad_under(body, 3.5, 2.5 - P["pad_gap"]), _pad_under(exhaust, 3.05, 2.5 - P["pad_gap"])])
+        top = 2.5 - P["pad_gap"]
+        floor = floor.fuse([_pad_under(body, 3.5, top), _pad_under(exhaust, 3.05, top)] +
+                           [cyl((x, y, -0.01), ducts_v2.PI["pin_d"], 4.5 - 0.1, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]] +
+                           [cyl((x, y, -0.01), 8.0, top, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]])   # fills the pad's hole
     return floor.removeSplitter()
 
 
