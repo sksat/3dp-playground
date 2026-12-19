@@ -3,7 +3,7 @@
 //
 // 外形: 74.8mm x 63.1mm x 78.6mm（幅 x 奥行き x 高さ、ゴムパッド込み）
 // 取付: 1/4"-20 UNC インサート x2（底面・背面）
-// 電源: 背面の 12V DC ジャック（φ8.38 x 深さ 3.0 の凹み）。プラグのモデルは仮寸法（下記）
+// 電源: 背面の 12V DC ジャック（12V 833mA、5.5mm プラグ）。L 字プラグのモデルは推定寸法（下記）
 // 依存: vendor/IndexHardware（Valve 公式 CAD。取得: tools/setup_vendor.sh）
 //
 // 座標系（このライブラリの選択）:
@@ -98,22 +98,23 @@ module bs2_at_power_jack() {
 }
 
 // 電源プラグ（ベースステーション側の端だけ、フィットチェック用・印刷対象外）
-// 公式ケーブルは L 字（直角）プラグ。
-// 座標系: Z=0 = 先端（ジャックの凹みの底に当たる面）、+Z = ジャックから離れる向き、
+// 公式ケーブルは L 字プラグ: 角の丸い直方体のブロックの片端から金属の筒が垂直に出て、
+// 反対の端から角形のブッシュを経てケーブルが長手方向に出る。差すとブロックが背面に沿って寝る
+//
+// 座標系: Z=0 = ブロックの筒側の面（背面パネルに当たる面）、+Z = ジャックから離れる向き、
 //         金属の筒は -Z 側、ケーブルは -Y 方向に出る
 //
-// 寸法は仮（公式の仕様が見つからないため、5.5 x 2.1mm 直角成形プラグの一般的な形）。
-// 先端径 nose_d だけはジャックの凹み φ8.38 に入るよう決めてある。実物を測ったら引数で差し替える
+// 寸法は推定値（公式の仕様が無いため、出品写真から筒の外径 5.5mm を基準に比で見積もった）。
+// 筒径 5.5 はジャックの奥の穴（写真で約 φ6.3）から判断。実物を測ったら引数で差し替える
 module bs2_power_plug(
-    barrel_od = 5.5, barrel_id = 2.1, barrel_len = 9.5,
-    nose_d = 8.0, nose_len = 4.0,
-    head_d = 10.0, head_len = 11.0,  // ヘッド（ジャック軸方向の円柱）
-    arm_len = 9.0,                   // ヘッド中心からケーブル側への張り出し
-    relief_d = 7.0, relief_tip_d = 4.0, relief_len = 10.0,
-    cable_d = 3.5, cable_len = 20
+    barrel_od = 5.5, barrel_id = 2.1, barrel_len = 14,
+    block_l = 30, block_w = 12, block_t = 10, block_r = 2,
+    barrel_from_end = 6.5,  // ブロックの筒側の端から筒の中心まで
+    relief_w = 8, relief_t = 7, relief_len = 6,
+    cable_d = 4.5, cable_len = 20
 ) {
     $fn = 48;
-    head_mid = nose_len + head_len / 2;
+    far = block_l - barrel_from_end;  // 筒の中心からブロックのケーブル側の端まで
     // 金属の筒
     color("silver")
         translate([0, 0, -barrel_len])
@@ -122,29 +123,32 @@ module bs2_power_plug(
                 translate([0, 0, -0.1]) cylinder(d = barrel_id, h = barrel_len + 0.2);
             }
     color([0.12, 0.12, 0.12]) {
-        // 成形部: 先端（凹みに入る）→ ヘッド → 直角に曲がって -Y へ → ブッシュ
-        cylinder(d = nose_d, h = nose_len);
-        translate([0, 0, nose_len]) cylinder(d = head_d, h = head_len);
-        translate([0, 0, head_mid]) rotate([90, 0, 0]) cylinder(d = head_d, h = arm_len);
-        translate([0, -arm_len, head_mid]) rotate([90, 0, 0])
-            cylinder(d1 = relief_d, d2 = relief_tip_d, h = relief_len);
+        // ブロック（Z に平行な 4 辺を角R）
+        linear_extrude(height = block_t)
+            translate([-block_w / 2, -far])
+                offset(r = block_r) offset(delta = -block_r)
+                    square([block_w, block_l]);
+        // ブッシュ（角形）
+        translate([-relief_w / 2, -far - relief_len, (block_t - relief_t) / 2])
+            cube([relief_w, relief_len, relief_t]);
         // ケーブルの根元（まっすぐ）
-        translate([0, -arm_len - relief_len, head_mid]) rotate([90, 0, 0])
-            cylinder(d = cable_d, h = cable_len);
+        translate([0, -far - relief_len, block_t / 2])
+            rotate([90, 0, 0])
+                cylinder(d = cable_d, h = cable_len);
     }
 }
 
 // ジャックに差した電源プラグ
 //   angle: ケーブルの向き。ジャック軸（+Y）まわりの右ねじ方向の角度で、SolidCraft の
 //          アセンブリ（Power jack ジョイントの angle）と同じ。0 = 下 -Z、90 = -X、180 = 上、270 = +X
-//   pull: 差し込み位置から引き抜いた距離
+//   pull: 差し込み位置（ブロックが背面に当たる位置）から引き抜いた距離
 module bs2_power_plug_in_jack(angle = 0, pull = 0, cable_len = 20) {
     // bs2_at_power_jack() の中で rotate([180,0,0]) すると、プラグ座標 (x, y, z) は
     // ワールドの (x, z, -y) 方向になる: +Z（ジャックから離れる向き）→ +Y（本体の外）、
     // ケーブルの出る -Y → +Z（上）。プラグ軸まわりに 180 + angle 回すと
     // angle = 0 で下、90 で -X、180 で上、270 で +X（ワールド +Y まわりの右ねじ方向）
     bs2_at_power_jack()
-        translate([0, 0, _jack_seat_depth - pull])
+        translate([0, 0, -pull])
             rotate([180, 0, 0])
                 rotate([0, 0, 180 + angle])
                     bs2_power_plug(cable_len = cable_len);
