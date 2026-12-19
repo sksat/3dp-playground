@@ -48,6 +48,50 @@ def cyl(c, d, h, axis):
     return Part.makeCylinder(d / 2, h, V(*c), V(*axis))
 
 
+IO_RIM_Y = -93.0                      # the tray rim at the I/O end stops here (the PSU starts at Y -91.5)
+# screws that hold the walls (walls_v2.py), shared so the inserts in the tray and the top line up with the holes:
+# side walls into the tray rim (bottom, Z 25) and the top rim (top, Z 175); the end walls into the rims across X
+SCREWS = dict(
+    z_bot=25.0, z_top=175.0,
+    py_bot=(170.0, 250.0, 310.0, 400.0),             # no tray rim under the intake fan (X 0..122)
+    ny_bot=(50.0, 110.0, 200.0, 250.0, 320.0, 400.0),
+    py_top=(20.0, 100.0, 170.0, 250.0, 310.0, 400.0),
+    ny_top=(20.0, 100.0, 200.0, 250.0, 320.0, 400.0),
+    end_bot=(-80.0, 90.0), end_top=(-80.0, -20.0, 50.0, 90.0),   # end-fan wall, clear of the fan (Y -46..76)
+    io_bot=(-98.0,), io_top=(50.0, 90.0),            # I/O end: the rim corner beyond the PSU; the +Y half's top
+)
+
+
+def honeycomb_disc(centre, normal, inward, u_axis, d=None):
+    """A finger guard filling a fan opening: a disc of 10 mm hexagons (under the 12 mm test finger) on 1.8 mm ribs,
+    2.4 mm thick from the outer face (centre is on it) inwards, reaching 0.8 mm into the wall round the opening.
+    normal: 'x' or 'y', the wall's normal axis; inward: the sign of the inside along it. u_axis: the in-plane axis
+    the hexagons' corners point along, so they stand flat-topped along the other in-plane axis (the one that is up when
+    the part prints: their sides then lean at 60 deg and their tops are short bridges)."""
+    import math
+    cell, rib, gt = 10.0, 1.8, 2.4
+    r_out = (d or P["fan_open"]) / 2 + 0.8
+    ax = {"x": V(1, 0, 0), "y": V(0, 1, 0), "z": V(0, 0, 1)}
+    nv = ax[normal] * inward
+    uv = ax[u_axis]
+    vv = nv.cross(uv); vv.normalize()
+    c0 = V(*centre)
+    plate = Part.makeCylinder(r_out, gt, c0, nv)
+    pitch, rc = cell + rib, cell / math.sqrt(3)
+    n = int(r_out / pitch) + 2
+    holes = []
+    for j in range(-n, n + 1):
+        for i in range(-n, n + 1):
+            cu = j * pitch * math.sqrt(3) / 2
+            cv = (i + (0.5 if j % 2 else 0.0)) * pitch
+            if math.hypot(cu, cv) > r_out + rc:
+                continue
+            pts = [c0 - nv + uv * (cu + rc * math.cos(math.radians(a))) + vv * (cv + rc * math.sin(math.radians(a)))
+                   for a in range(0, 361, 60)]
+            holes.append(Part.Face(Part.makePolygon(pts)).extrude(nv * (gt + 2.0)))
+    return plate.cut(Part.makeCompound(holes))
+
+
 def _pad_under(shape, z_cut, z_top):
     """A pad from the floor to z_top under the footprint of shape's lowest part, read off a cut at z_cut."""
     faces = [Part.Face(w) for w in shape.slice(V(0, 0, 1), z_cut)]
@@ -74,7 +118,8 @@ def tray(ducts=None):
     rim = rim.cut(box(ix0 + rt, iy0 + rt, -1.0, ix1 - rt, iy1 - rt, th + rh + 1))
     fx0, fx1 = P["intake_fan_x"]
     eyc, half = P["end_fan_yc"], P["fan"] / 2
-    rim = rim.cut([box(ix0 - 1, iy0 - 1, -1.0, ix0 + rt + 1, iy1 + 1, th + rh + 1),           # I/O end: PSU, bracket, funnel
+    # I/O end: PSU, bracket, funnel; a corner of rim stays beyond the PSU (Y < -91.5) for the end wall's screw
+    rim = rim.cut([box(ix0 - 1, IO_RIM_Y, -1.0, ix0 + rt + 1, iy1 + 1, th + rh + 1),
                    box(fx0 - 1, iy1 - rt - 1, -1.0, fx1 + 1, iy1 + 1, th + rh + 1),           # intake fan
                    box(ix1 - rt - 1, eyc - half - 1, -1.0, ix1 + 1, eyc + half + 1, th + rh + 1)])   # end fan
     floor = shell.fuse(rim)
@@ -120,6 +165,18 @@ def tray(ducts=None):
     cuts += [cyl((fxc + d, iy1 - 1, P["fan_zc"] - s), P["fan_hole"], w + 2, (0, 1, 0)) for d in (-s, s)]
     cuts += [cyl((ix1 - 1, eyc + d, P["fan_zc"] - s), P["fan_hole"], w + 2, (1, 0, 0)) for d in (-s, s)]
     floor = floor.cut(cuts)
+    # the guards' lowest part: the fans reach below the walls' bottom edge (Z 20). Cells stand flat-topped (Z up)
+    low = box(-big, -big, -big, big, big, th)
+    floor = floor.fuse([honeycomb_disc((fxc, iy1 + w, P["fan_zc"]), "y", -1, "x").common(low),
+                        honeycomb_disc((ix1 + w, eyc, P["fan_zc"]), "x", -1, "y").common(low)])
+    # inserts for the walls' bottom screws (walls_v2.py), into the rim from its outer face
+    ins = []
+    for side, xs_ in ((1, SCREWS["py_bot"]), (-1, SCREWS["ny_bot"])):
+        y = iy1 + 0.01 if side > 0 else iy0 - 0.01
+        ins += [cyl((x, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (0, -side, 0)) for x in xs_]
+    ins += [cyl((ix1 + 0.01, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (-1, 0, 0)) for y in SCREWS["end_bot"]]
+    ins += [cyl((ix0 - 0.01, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (1, 0, 0)) for y in SCREWS["io_bot"]]
+    floor = floor.cut(ins)
 
     # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3), and the pins
     # that locate the funnel (into holes in its bottom plate, ducts_v2.PI)
