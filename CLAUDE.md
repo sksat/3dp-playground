@@ -25,6 +25,22 @@ openscad -o output.stl input.scad
 
 Makefile にパターンルール (`%.3mf: %.scad` 等) を定義しておくと `make foo.3mf` でビルドできる。
 
+### スライスと印刷 (Bambu Lab A1 mini)
+
+印刷向きの STL（底面 Z = 0）を `tools/slice.sh` でスライスし、`tools/print.sh` で送る:
+
+```bash
+FILAMENT="Bambu PLA Matte @BBL A1M" tools/slice.sh part.stl out part [blocker.stl ...]
+tools/print.sh out/part.gcode.3mf --ams-map 0 --dry-run   # 確認してから --confirm
+```
+
+- `tools/slice.sh`: Bambu Studio のプリセット（`inherits` と `include` を展開）で OrcaSlicer の CLI に渡し、
+  サポートブロッカー入りの 3MF をベッド中央に置いてスライスする。設定は環境変数 MACHINE / PROCESS / FILAMENT / BED / SUPPORT
+- スライス結果は必ず `tools/check_gcode.py` で検査される（開始 G コードの機種名、全移動が機種の可動範囲内か）。
+  通らないファイルは REFUSED.gcode.3mf に改名され、`tools/print.sh` も送らない
+- `bambu job start --upload` を直接使わない。`tools/print.sh` は送り先プリンターの機種で検査してから送る
+- 過去にプリセットの `include` を読み落とし、A1 用の終了 G コードで A1 mini が可動範囲外に動いた（2026-12-20）
+
 ## Multi-Color Printing
 
 OpenSCAD 2024以降 + lazy-union で、`color()` で指定した色ごとに別オブジェクトとして3MF出力可能:
