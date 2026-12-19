@@ -1,0 +1,739 @@
+{
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "200 mm",
+    "name": "W",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "70 mm",
+    "name": "D",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "95 mm",
+    "name": "H",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "1.2 mm",
+    "name": "t",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "195 mm",
+    "name": "tray_in_w",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "40 mm",
+    "name": "tray_in_d",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "15 mm",
+    "name": "tray_in_h",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "2.5 mm",
+    "name": "bar_w",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "12 mm",
+    "name": "bar_t",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "expression": "10 mm",
+    "name": "tip_h",
+    "unit": "mm"
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "body_names": [
+      "Holder"
+     ],
+     "centred": true,
+     "corner": [
+      0.0,
+      "-t/2",
+      "H/2"
+     ],
+     "height": "H",
+     "id": 1,
+     "length": "W",
+     "name": "BackPlate",
+     "operation": "new_body",
+     "param_names": [
+      "d1",
+      "d2",
+      "d3"
+     ],
+     "requested_body_names": [
+      "Holder"
+     ],
+     "suppressed": false,
+     "type": "box",
+     "width": "t"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "centred": true,
+     "corner": [
+      0.0,
+      "-(t + (tray_in_d + t)/2)",
+      "H - (tray_in_h + t)/2"
+     ],
+     "height": "tray_in_h + t",
+     "id": 2,
+     "length": "tray_in_w + 2*t",
+     "name": "TrayOuter",
+     "operation": "join",
+     "param_names": [
+      "d4",
+      "d5",
+      "d6"
+     ],
+     "participants": [
+      "Holder"
+     ],
+     "suppressed": false,
+     "type": "box",
+     "width": "tray_in_d + t"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "centred": true,
+     "corner": [
+      0.0,
+      "-(t + tray_in_d/2)",
+      "H - tray_in_h + (tray_in_h + 1 mm)/2"
+     ],
+     "height": "tray_in_h + 1 mm",
+     "id": 3,
+     "length": "tray_in_w",
+     "name": "TrayPocket",
+     "operation": "cut",
+     "param_names": [
+      "d7",
+      "d8",
+      "d9"
+     ],
+     "participants": [
+      "Holder"
+     ],
+     "suppressed": false,
+     "type": "box",
+     "width": "tray_in_d"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "centred": true,
+     "corner": [
+      "-W/2 + bar_w/2",
+      "-(t + D)/2",
+      "bar_t/2"
+     ],
+     "height": "bar_t",
+     "id": 4,
+     "length": "bar_w",
+     "name": "BarLeftArm",
+     "operation": "join",
+     "param_names": [
+      "d10",
+      "d11",
+      "d12"
+     ],
+     "participants": [
+      "Holder"
+     ],
+     "suppressed": false,
+     "type": "box",
+     "width": "D - t"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "centred": true,
+     "corner": [
+      "bar_w/2",
+      "-(D - bar_w/2)",
+      "bar_t/2"
+     ],
+     "height": "bar_t",
+     "id": 5,
+     "length": "W - bar_w",
+     "name": "BarFront",
+     "operation": "join",
+     "param_names": [
+      "d13",
+      "d14",
+      "d15"
+     ],
+     "participants": [
+      "Holder"
+     ],
+     "suppressed": false,
+     "type": "box",
+     "width": "bar_w"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "centred": true,
+     "corner": [
+      "W/2 - bar_t/2",
+      "-(D - bar_w/2)",
+      "bar_t + tip_h/2"
+     ],
+     "height": "tip_h",
+     "id": 6,
+     "length": "bar_t",
+     "name": "BarTip",
+     "operation": "join",
+     "param_names": [
+      "d16",
+      "d17",
+      "d18"
+     ],
+     "participants": [
+      "Holder"
+     ],
+     "suppressed": false,
+     "type": "box",
+     "width": "bar_w"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F4:+x|F5:+y"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       -92.0,
+       -62.0,
+       1.5
+      ]
+     ],
+     "id": 8,
+     "name": "BarCornerInner",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d20"
+     ],
+     "radius": "7.5 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F1:-x|F4:-y"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       -100.0,
+       -70.0,
+       1.5
+      ]
+     ],
+     "id": 7,
+     "name": "BarCornerOuter",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d19"
+     ],
+     "radius": "10 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F1:-z|F5:+x"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       100.0,
+       -66.0,
+       0.0
+      ]
+     ],
+     "id": 9,
+     "name": "TipBendOuter",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d21"
+     ],
+     "radius": "10 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F4:+z|F6:-x"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        -1.0,
+        0.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       97.0,
+       -66.0,
+       3.0
+      ]
+     ],
+     "id": 10,
+     "name": "TipBendInner",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d22"
+     ],
+     "radius": "3 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F3:+x|F3:-y",
+      "F3:-x|F3:-y"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      },
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       97.5,
+       -41.2,
+       88.0
+      ],
+      [
+       -97.5,
+       -41.2,
+       88.0
+      ]
+     ],
+     "id": 11,
+     "name": "TrayCornerInner",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d23"
+     ],
+     "radius": "4.8 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F2:+x|F2:-y",
+      "F2:-x|F2:-y"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      },
+      {
+       "dir": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       98.7,
+       -42.4,
+       86.9
+      ],
+      [
+       -98.7,
+       -42.4,
+       86.9
+      ]
+     ],
+     "id": 12,
+     "name": "TrayCornerOuter",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d24"
+     ],
+     "radius": "6 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F3:-y|F3:-z"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       0.0,
+       -41.2,
+       80.0
+      ]
+     ],
+     "id": 13,
+     "name": "TrayBottomInner",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d25"
+     ],
+     "radius": "0.8 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "timeline.add",
+   "params": {
+    "feature": {
+     "edge_names": [
+      "F2:-y|F2:-z"
+     ],
+     "edge_refs": [
+      {
+       "dir": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "max": [
+        100.0,
+        0.0,
+        95.00000000000001
+       ],
+       "min": [
+        -100.0,
+        -70.0,
+        0.0
+       ]
+      }
+     ],
+     "edges": [
+      [
+       0.0,
+       -42.4,
+       78.8
+      ]
+     ],
+     "id": 14,
+     "name": "TrayBottomOuter",
+     "overflow": "keep_edges",
+     "param_names": [
+      "d26"
+     ],
+     "radius": "2 mm",
+     "suppressed": false,
+     "turn": "auto",
+     "type": "fillet"
+    }
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": "W",
+    "width": "bar_w",
+    "height": "bar_t",
+    "center": [
+     0,
+     "-(t + bar_w/2)",
+     "bar_t/2"
+    ],
+    "operation": "join",
+    "targets": [
+     "Holder"
+    ],
+    "name": "BarBack"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Holder"
+    ],
+    "color": "#2b2b2b",
+    "name": "Black"
+   }
+  },
+  {
+   "command": "config.column",
+   "params": {
+    "appearance": "Holder"
+   }
+  },
+  {
+   "command": "config.row",
+   "params": {
+    "name": "5042 ブラック",
+    "reply": "short"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Holder"
+    ],
+    "color": "#f2f2f0",
+    "name": "White"
+   }
+  },
+  {
+   "command": "config.row",
+   "params": {
+    "name": "5041 ホワイト",
+    "reply": "short"
+   }
+  },
+  {
+   "command": "config.activate",
+   "params": {
+    "row": "5042 ブラック"
+   }
+  }
+ ]
+}

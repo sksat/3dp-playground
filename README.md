@@ -24,6 +24,12 @@
 | [bc250](bc250/) | AMD BC-250 基板 |
 | [bc250_case](bc250_case/) | BC-250 と ATX 電源のケース（A1 mini で分割印刷） |
 
+## SolidCraft モデル
+
+| モデル | 説明 |
+|--------|------|
+| [yamazaki_umbrella_holder](yamazaki_umbrella_holder/) | 山崎実業 トレー付きマグネット アンブレラホルダー スマート（フィットチェック用外形） |
+
 ## モデル一覧サイト
 
 `main` への push ごとに GitHub Actions（`.github/workflows/pages.yml`）がすべてのモデルをレンダリングし、GitHub Pages に公開する。

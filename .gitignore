@@ -9,3 +9,6 @@ __pycache__/
 bc250_case/quote/
 bc250_case/joints/*.stl
 bc250_case/guide/
+
+# SolidCraft のロックファイル（開いているホスト名・ユーザー名を含む）
+.~*.sc.lock
