@@ -1,15 +1,14 @@
 # v2 case walls and top (DESIGN.md, v2): everything above the tray (floor_v2.py), split for the A1 mini bed.
-#   - side walls (+Y: the heatsink side with the intake fan; -Y: the PSU's intake side): flat panels from the tray's top
-#     edge (Z 20) to the top's (Z 180), three pieces each, printed outer face down. They slide over the tray rim and the
+#   - one honeycomb band runs round all four walls at the same height (Z 18..122) on one grid: it is the guard in front
+#     of both fans and the PSU's fan, and the vents everywhere else. 10 mm cells (under the 12 mm test finger) on
+#     1.8 mm ribs, flat-topped, so wherever a wall prints upright the cell sides lean at 60 deg and their tops are
+#     short bridges. Cells keep off the screws, the seams and the I/O end's openings.
+#   - side walls (+Y: the heatsink side with the intake fan; -Y: the PSU's intake side): flat panels from the tray's
+#     edge (Z 6) to the top's (Z 180), three pieces each, printed outer face down. They slide over the tray rim and the
 #     top rim (as v1) and screw into heat-set inserts in both rims (floor_v2.SCREWS).
-#   - the end walls are split along X in two halves each, as v1 split its end plates, and each half rides on a part
-#     that prints it standing up:
-#       I/O end, +Y half (plain): on the +Y wall's first piece
-#       I/O end, -Y half (the PSU's rear window): on the top's I/O-end piece, hanging. Printed upside down the window is
-#         open at the free end, so nothing bridges it; the PSU's upper rear screws go through its bar
-#       end-fan wall, both halves (split at the fan's centre): on the side walls' last pieces
-#   - fan openings with honeycomb guards (the intake fan in the +Y wall, the end fan in the end wall), a honeycomb
-#     grille over the PSU's fan in the -Y wall, and vents over the board's backplate side in the top
+#   - the end walls hang from the top, split at the top's seam along X (Y 40), and print with it upside down. The I/O
+#     end's PSU window is then open at the free end, so nothing bridges it; the PSU's rear screws go through the I/O
+#     end, the end fan's through the other.
 #   - the top: v1's clamps over the board's top edge and its filler in the I/O bracket slot, the top rim, six pieces
 #     joined by v1's dovetails (the plate thickened around each joint)
 #
@@ -32,33 +31,47 @@ P, SCREWS, box, cyl = F.P, F.SCREWS, F.box, F.cyl
 
 W = dict(
     top_rim=(7.0, 10.0),
-    # side wall seams: clear of the intake fan's opening (X 2..119), the PSU grille (X 18..136) and the screws
+    # side wall seams: clear of the fans' screws and the screws into the rims
     py_seams=(135.0, 275.0), ny_seams=(160.0, 290.0),
-    # top: seams across X staggered from the floor's (150, 285), along X at Y 40 (clear of the board clamps, Y -6..5,
-    # and of the I/O end's -Y half, which hangs from the -Y row)
+    # top: seams across X staggered from the floor's (150, 285), along X at Y 40 (clear of the board clamps, Y -5..5);
+    # the end walls split there too
     top_x=(140.0, 280.0), top_y=40.0, band_z=174.0, dovetail_clr=0.15, seam_gap=0.2,
     top_x_joints=((-80.0, -45.0), (60.0, 85.0)),        # per row: Y of the joints across the X seams
     top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
-    psu_fan=(77.0, 80.0, 118.0),                        # PSU fan on its -Y face: X, Z, diameter (from its model)
     clamps=((33.0, 38.5, 125.0), (207.5, 223.5, 147.0)),   # v1: X range and the edge height under each clamp
+    # the honeycomb band: above the screws into the tray rim (Z 11) so its lower edge runs straight, up to the fans'
+    # openings' top (Z 122.5); only the fans' upper screws (Z 117) stand in it, on small solid pads. It leaves the
+    # bottom 11 mm of the fans' openings and the top 17 mm of the PSU's fan (Z 21..139) behind solid wall.
+    band=(18.0, 122.0), band_end=8.0,    # Z range; margin from the walls' ends
+    cell=10.0, rib=1.8,
+    keep_screw=4.5, keep_seam=3.0, keep_open=5.0,       # solid round screws, along seams, round openings
 )
 
 
-def vent(u0, u1, v0, v1, place):
-    """Plain hexagon through-holes (10 mm cells, 1.8 mm ribs) over a rectangle; place(u, v) -> 3D point on the outer
-    side, the holes are cut along the wall normal by the caller's extrusion."""
-    cell, rib = 10.0, 1.8
+def band_holes(u0, u1, circles, rects, place, normal):
+    """Hexagonal through-holes on the case-wide grid (u along the wall, v = Z), in the band between u0 and u1, keeping
+    off circles (u, v, r) and rectangles (u0, u1, v0, v1). place(u, v) is the point on the wall's outer side, 1 mm
+    out; normal points into the case. Holes are w + 2 deep."""
+    cell, rib = W["cell"], W["rib"]
     pitch, rc = cell + rib, cell / math.sqrt(3)
-    pts_all = []
-    j, cu = 0, u0 + rc
-    while cu + rc <= u1:
-        cv = v0 + cell / 2 + (pitch / 2 if j % 2 else 0.0)
-        while cv + cell / 2 <= v1:
-            pts_all.append([place(cu + rc * math.cos(math.radians(a)), cv + rc * math.sin(math.radians(a))) for a in range(0, 361, 60)])
-            cv += pitch
-        cu += pitch * math.sqrt(3) / 2
-        j += 1
-    return pts_all
+    du = pitch * math.sqrt(3) / 2
+    v0, v1 = W["band"]
+    holes = []
+    for j in range(int(u0 // du) - 1, int(u1 // du) + 2):
+        cu = j * du
+        if cu - rc < u0 or cu + rc > u1:
+            continue
+        for i in range(-1, int((v1 - v0) / pitch) + 2):
+            cv = v0 + cell / 2 + (i + (0.5 if j % 2 else 0.0)) * pitch
+            if cv - cell / 2 < v0 or cv + cell / 2 > v1:
+                continue
+            if any(math.hypot(cu - a, cv - b) < r + rc for a, b, r in circles):
+                continue
+            if any(a - rc < cu < b + rc and c - cell / 2 < cv < d + cell / 2 for a, b, c, d in rects):
+                continue
+            pts = [place(cu + rc * math.cos(math.radians(a)), cv + rc * math.sin(math.radians(a))) for a in range(0, 361, 60)]
+            holes.append(Part.Face(Part.makePolygon(pts)).extrude(normal * (P["wall"] + 2.0)))
+    return holes
 
 
 def build():
@@ -68,6 +81,7 @@ def build():
     m3, ins_d, ins_l = P["m3_clear"], P["insert_d"], P["insert_l"]
     big = 2000.0
     sg = W["seam_gap"] / 2
+    ks, kseam, ko, me = W["keep_screw"], W["keep_seam"], W["keep_open"], W["band_end"]
 
     outer = box(ix0 - w, iy0 - w, -w, ix1 + w, iy1 + w, iz1 + w)
     outer = outer.makeFillet(P["corner_r"], outer.Edges)
@@ -80,37 +94,56 @@ def build():
         "ny": box(ix0, -big, th, ix1, iy0, iz1),
     }
     parts = {k: shell.common(r) for k, r in reg.items()}
-    low = box(-big, -big, -big, big, big, th)
 
-    # ---- fans and the PSU's intake ----
     s = P["fan_pitch"] / 2
     fxc = sum(P["intake_fan_x"]) / 2
     fzc, eyc = P["fan_zc"], P["end_fan_yc"]
-    parts["py"] = parts["py"].cut([cyl((fxc, iy1 - 1, fzc), P["fan_open"], w + 2, (0, 1, 0))] +
-                                  [cyl((fxc + dx, iy1 - 1, fzc + dz), P["fan_hole"], w + 2, (0, 1, 0))
-                                   for dx in (-s, s) for dz in (-s, s)])
-    parts["py"] = parts["py"].fuse(F.honeycomb_disc((fxc, iy1 + w, fzc), "y", -1, "x").cut(low))
-    parts["end_fan"] = parts["end_fan"].cut([cyl((ix1 - 1, eyc, fzc), P["fan_open"], w + 2, (1, 0, 0))] +
-                                            [cyl((ix1 - 1, eyc + dy, fzc + dz), P["fan_hole"], w + 2, (1, 0, 0))
-                                             for dy in (-s, s) for dz in (-s, s)])
-    # the end-fan wall's halves print standing on the side walls (Y up): flat-topped along Y, corners along Z
-    parts["end_fan"] = parts["end_fan"].fuse(F.honeycomb_disc((ix1 + w, eyc, fzc), "x", -1, "z").cut(low))
-    pfx, pfz, pfd = W["psu_fan"]
-    parts["ny"] = parts["ny"].cut(cyl((pfx, iy0 - w - 1, pfz), pfd, w + 2, (0, 1, 0))).fuse(
-        F.honeycomb_disc((pfx, iy0 - w, pfz), "y", 1, "x", d=pfd - 1.6))
-    # vents along the board's backplate side (no fan there yet: DESIGN.md), kept off the screws and seams
-    def y_holes(pts_all, y_out, inward):
-        return [Part.Face(Part.makePolygon(pts)).extrude(V(0, inward * (w + 2), 0)) for pts in pts_all]
-    parts["ny"] = parts["ny"].cut(y_holes(vent(168.0, 282.0, 40.0, 160.0, lambda u, v: V(u, iy0 - w - 1, v)), iy0 - w - 1, 1) +
-                                  y_holes(vent(298.0, 392.0, 40.0, 160.0, lambda u, v: V(u, iy0 - w - 1, v)), iy0 - w - 1, 1))
-
-    # ---- I/O end: bracket slot, PSU rear window and its upper screws ----
+    zb, zt = SCREWS["z_bot"], SCREWS["z_top"]
+    ty = W["top_y"]
     sy0, sy1 = -1.0 - P["io_slot_clr"], 26.5 + P["io_slot_clr"]
-    parts["end_io"] = parts["end_io"].cut([box(-w - 1, sy0, 7.0, 1.0, sy1, iz1 + 1.0),
-                                           box(-w - 1, py0 + 9.0, pz0 + 9.0, 1.0, py1 - 9.0, pz1 - 9.0)] +
-                                          [cyl((-w - 1, y, pz1 - 6.0), 3.8, w + 2, (1, 0, 0)) for y in (py0 + 6.0, py1 - 6.0)])
+    psu_screws = [(y, z) for y in (py0 + 6.0, py1 - 6.0) for z in (pz0 + 6.0, pz1 - 6.0)]
 
-    # ---- top: rim, clamps over the board's top edge, filler in the bracket slot, vents ----
+    # ---- screw and fan holes ----
+    def thru(c, axis):
+        return cyl(c, m3, w + 1.01, axis)
+    parts["py"] = parts["py"].cut([cyl((fxc + dx, iy1 - 1, fzc + dz), P["fan_hole"], w + 2, (0, 1, 0)) for dx in (-s, s) for dz in (-s, s)])
+    parts["end_fan"] = parts["end_fan"].cut([cyl((ix1 - 1, eyc + dy, fzc + dz), P["fan_hole"], w + 2, (1, 0, 0))
+                                             for dy in (-s, s) for dz in (-s, s)])
+    for key, side, bot, topx in (("py", 1, SCREWS["py_bot"], SCREWS["py_top"]), ("ny", -1, SCREWS["ny_bot"], SCREWS["ny_top"])):
+        y_out = iy1 + w + 1 if side > 0 else iy0 - w - 1
+        parts[key] = parts[key].cut([thru((x, y_out, z), (0, -side, 0)) for x, z in [(x, zb) for x in bot] + [(x, zt) for x in topx]])
+    parts["end_fan"] = parts["end_fan"].cut([thru((ix1 + w + 1, y, zb), (-1, 0, 0)) for y in SCREWS["end_bot"]] +
+                                            [thru((ix1 + w + 1, y, zt), (-1, 0, 0)) for y in SCREWS["end_top"]])
+    # I/O end: bracket slot, PSU rear window. The window runs down to the wall's bottom edge, so where the wall prints
+    # upside down with the top it is open at the free end; its four screws (#6-32 clearance) are in the strips
+    # beside it and the bar above it
+    win = (py0 + 9.0, py1 - 9.0, th - 1.0, pz1 - 9.0)
+    parts["end_io"] = parts["end_io"].cut([box(-w - 1, sy0, th - 1, 1.0, sy1, iz1 + 1.0),
+                                           box(-w - 1, win[0], win[2], 1.0, win[1], win[3])] +
+                                          [cyl((-w - 1, y, z), 3.8, w + 2, (1, 0, 0)) for y, z in psu_screws] +
+                                          [thru((ix0 - w - 1, y, zb), (1, 0, 0)) for y in SCREWS["io_bot"]] +
+                                          [thru((ix0 - w - 1, y, zt), (1, 0, 0)) for y in SCREWS["io_top"]])
+
+    # ---- the honeycomb band ----
+    u_side = (ix0 + me, ix1 - me)
+    u_end = (iy0 + me, iy1 - me)
+    seams_x = lambda xs_: [(x - kseam, x + kseam, -big, big) for x in xs_]
+    parts["py"] = parts["py"].cut(band_holes(
+        *u_side, [(fxc + dx, fzc + dz, ks) for dx in (-s, s) for dz in (-s, s)] + [(x, zb, ks) for x in SCREWS["py_bot"]],
+        seams_x(W["py_seams"]), lambda u, v: V(u, iy1 + w + 1, v), V(0, -1, 0)))
+    parts["ny"] = parts["ny"].cut(band_holes(
+        *u_side, [(x, zb, ks) for x in SCREWS["ny_bot"]],
+        seams_x(W["ny_seams"]), lambda u, v: V(u, iy0 - w - 1, v), V(0, 1, 0)))
+    parts["end_fan"] = parts["end_fan"].cut(band_holes(
+        *u_end, [(eyc + dy, fzc + dz, ks) for dy in (-s, s) for dz in (-s, s)] + [(y, zb, ks) for y in SCREWS["end_bot"]],
+        [(ty - kseam, ty + kseam, -big, big)], lambda u, v: V(ix1 + w + 1, u, v), V(-1, 0, 0)))
+    parts["end_io"] = parts["end_io"].cut(band_holes(
+        *u_end, [(y, z, ks) for y, z in psu_screws] + [(y, zb, ks) for y in SCREWS["io_bot"]],
+        [(ty - kseam, ty + kseam, -big, big), (sy0 - ko, sy1 + ko, -big, big),
+         (win[0] - ko, win[1] + ko, -big, win[3] + ko)],
+        lambda u, v: V(ix0 - w - 1, u, v), V(1, 0, 0)))
+
+    # ---- top: rim, clamps over the board's top edge, filler in the bracket slot, inserts ----
     tt, trh = W["top_rim"]
     top_rim = box(ix0 + g, iy0 + g, iz1 - trh, ix1 - g, iy1 - g, iz1 + 0.01).cut(
         box(ix0 + tt, iy0 + tt, iz1 - trh - 1, ix1 - tt, iy1 - tt, iz1 + 1))
@@ -123,34 +156,13 @@ def build():
     # the bracket fills the I/O slot only up to Z 120 (the PCB's top edge is at Z 125)
     slot_filler = box(-w, sy0 + clr, 120.3, 0.0, sy1 - clr, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, slot_filler] + [clamp(*c) for c in W["clamps"]])
-    top = top.cut([Part.Face(Part.makePolygon(pts)).extrude(V(0, 0, w + 2))
-                   for pts in vent(165.0, 255.0, -62.0, -12.0, lambda u, v: V(u, v, iz1 - 1))])
-    parts["top"] = top
-
-    # ---- screws (floor_v2.SCREWS): walls into the rims, inserts in the top rim ----
-    zb, zt = SCREWS["z_bot"], SCREWS["z_top"]
-    def thru(c, axis):
-        return cyl(c, m3, w + 1.01, axis)
-    for key, side, bot, topx in (("py", 1, SCREWS["py_bot"], SCREWS["py_top"]), ("ny", -1, SCREWS["ny_bot"], SCREWS["ny_top"])):
-        y_out = iy1 + w + 1 if side > 0 else iy0 - w - 1
-        parts[key] = parts[key].cut([thru((x, y_out, z), (0, -side, 0)) for x, z in [(x, zb) for x in bot] + [(x, zt) for x in topx]])
+    for side, topx in ((1, SCREWS["py_top"]), (-1, SCREWS["ny_top"])):
         y_in = iy1 + 0.01 if side > 0 else iy0 - 0.01
-        parts["top"] = parts["top"].cut([cyl((x, y_in, zt), ins_d, ins_l, (0, -side, 0)) for x in topx])
-    parts["end_fan"] = parts["end_fan"].cut([thru((ix1 + w + 1, y, zb), (-1, 0, 0)) for y in SCREWS["end_bot"]] +
-                                            [thru((ix1 + w + 1, y, zt), (-1, 0, 0)) for y in SCREWS["end_top"]])
-    parts["top"] = parts["top"].cut([cyl((ix1 + 0.01, y, zt), ins_d, ins_l, (-1, 0, 0)) for y in SCREWS["end_top"]] +
-                                    [cyl((ix0 - 0.01, y, zt), ins_d, ins_l, (1, 0, 0)) for y in SCREWS["io_top"]])
-    parts["end_io"] = parts["end_io"].cut([thru((ix0 - w - 1, y, zb), (1, 0, 0)) for y in SCREWS["io_bot"]] +
-                                          [thru((ix0 - w - 1, y, zt), (1, 0, 0)) for y in SCREWS["io_top"]])
-
-    # ---- the end walls' halves join the parts that print them standing ----
-    io_ny = parts["end_io"].common(box(-big, -big, -big, big, sy0, big))
-    io_py = parts["end_io"].common(box(-big, sy1, -big, big, big, big))
-    fan_ny = parts["end_fan"].common(box(-big, -big, -big, big, eyc - sg, big))
-    fan_py = parts["end_fan"].common(box(-big, eyc + sg, -big, big, big, big))
-    parts["top"] = parts["top"].fuse(io_ny)
-    parts["py"] = parts["py"].fuse([io_py, fan_py])
-    parts["ny"] = parts["ny"].fuse(fan_ny)
+        top = top.cut([cyl((x, y_in, zt), ins_d, ins_l, (0, -side, 0)) for x in topx])
+    top = top.cut([cyl((ix1 + 0.01, y, zt), ins_d, ins_l, (-1, 0, 0)) for y in SCREWS["end_top"]] +
+                  [cyl((ix0 - 0.01, y, zt), ins_d, ins_l, (1, 0, 0)) for y in SCREWS["io_top"]])
+    # the end walls hang from the top (split with it at Y 40 by split_top)
+    parts["top"] = top.fuse([parts["end_io"], parts["end_fan"]])
 
     # ---- split ----
     out = {}
