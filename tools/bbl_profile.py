@@ -2,7 +2,8 @@
 """Flatten a Bambu Lab system preset into one JSON for OrcaSlicer's CLI.
 
 Bambu Studio ships its presets as JSON files that inherit from one another
-(`inherits`). OrcaSlicer's own copy is packed (.opc), and its CLI takes plain
+(`inherits`) and pull parts from template files (`include`, e.g. a printer's
+start/end G-code). OrcaSlicer's own copy is packed (.opc), and its CLI takes plain
 JSON, so this resolves the chain and writes a single file.
 
 Usage:
@@ -30,8 +31,15 @@ def main() -> None:
         n = d.get("inherits")
     merged: dict = {}
     for d in reversed(chain):
+        # `include` pulls settings (e.g. the machine's start/end G-code) from template files
+        # in the same folder; the preset's own keys override them
+        for inc in d.get("include", []):
+            with open(os.path.join(base, kind, inc + ".json"), encoding="utf-8") as f:
+                t = json.load(f)
+            merged.update({k: v for k, v in t.items() if k not in ("name", "instantiation")})
         merged.update(d)
     merged.pop("inherits", None)
+    merged.pop("include", None)
     merged["name"] = name
     merged["from"] = "User"
     for kv in overrides:
