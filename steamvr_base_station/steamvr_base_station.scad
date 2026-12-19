@@ -116,6 +116,10 @@ module bs2_at_power_jack() {
 //   valve: 形は iFixit の Valve 純正部品 V002348-00 の写真と、Valve クイックスタートガイドの図で確認。
 //          寸法は同じ形・同じ印字（EVERLONG）のケーブルが写った中古出品の写真から見積もった
 function bs2_power_plug_types() = ["htc", "valve"];
+// ケーブルの出口（ブッシュの先）: [プラグ座標の位置, ケーブル径]。各モジュールの既定の寸法に対応
+function bs2_power_plug_cable_exit(type) =
+    type == "htc" ? [[0, -10 / 2 - 10, 12], 3.5]       // head_h / 2 + relief_len, relief_at
+                  : [[0, -(30 - 6.5) - 6, 10 / 2], 4.5]; // (block_l - barrel_from_end) + relief_len, block_t / 2
 
 module bs2_power_plug(type = "htc", cable_len = 20) {
     if (type == "htc")
