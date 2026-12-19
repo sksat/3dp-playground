@@ -84,9 +84,9 @@ bs2_power_plug_htc(head_len = 18);                // 寸法を個別に変える
 例: [examples/bs2_desk_stand.scad](examples/bs2_desk_stand.scad)（底面インサートに下から 1/4"-20 ボルトで固定する置き台。
 `plug_type` でプラグの種類を選ぶ。Valve 版のときは下向きのプラグを逃がす切り欠きを入れる。HTC 版のケーブルは置き台の後端より後ろを通るので不要）
 
-例: [examples/bs2_wall_mount.scad](examples/bs2_wall_mount.scad)（壁掛け台。マジッククロス8 Jフック（ピン固定、[magic_cross_8_hook](../magic_cross_8_hook/)）で壁に付け、
+例: [examples/bs2_wall_mount.scad](examples/bs2_wall_mount.scad)（壁掛け台。石膏ボードの壁に光 PBST-2（石膏クギで留める止め具、[hikari_pbst2](../hikari_pbst2/)）2 個で付け、
 底面インサートに下から 1/4"-20 ボルトで固定して `tilt`（既定 30°）だけ下に、`pan`（既定 0°、±45°）だけ横に向ける。背面と壁の間は中央が抜けていて、電源ケーブルを下に垂らせる。
-壁に当たる面を下にして印刷する（`print_orientation = true`）
+壁板の裏に止め具を埋めるポケットがあり、前からビスで留める。壁に当たる面を下にして印刷する（`print_orientation = true`）
 
 ## FreeCAD / SolidCraft
 
