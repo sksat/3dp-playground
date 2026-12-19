@@ -1,0 +1,3 @@
+{"commands":[
+ {"command":"file.insert_step","params":{"path":"models/index_basestation.stp","name":"SteamVR Base Station 2.0","up":"y","matrix":[1,0,0,0, 0,1,0,-23.5526, 0,0,1,48.9542],"link":false}}
+]}

@@ -1,0 +1,6 @@
+# vendor/IndexHardware の sparse-checkout パターン（git sparse-checkout --no-cone 形式）
+# Valve Index のメカ CAD（CC BY-NC-SA 4.0）。使うのはベースステーションだけ。
+# 追加したら tools/setup_vendor.sh を再実行する。
+/Basestation/
+/LICENSE.TXT
+/README.md

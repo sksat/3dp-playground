@@ -2,3 +2,7 @@
 	path = vendor/FreeCAD-library
 	url = https://github.com/FreeCAD/FreeCAD-library.git
 	update = none
+[submodule "vendor/IndexHardware"]
+	path = vendor/IndexHardware
+	url = https://github.com/ValveSoftware/IndexHardware.git
+	update = none
