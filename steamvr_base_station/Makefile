@@ -5,6 +5,7 @@
 #   make sc     同じく SolidCraft デザイン models/base_station.sc
 #   make slice  壁掛け台（examples/bs2_wall_mount.scad）を OrcaSlicer の CLI でスライス
 #               → models/slice/bs2_wall_mount.gcode.3mf（bambu job start --upload で印刷できる）
+#               スライス後に機種と可動範囲を検査し、通らなければ失敗する（ファイルは REFUSED.gcode.3mf に改名）
 #               プリンター・設定・フィラメントは MACHINE / PROCESS / FILAMENT / BED で変えられる
 #   make asm    ベースステーション + 電源プラグ（L 字）の SolidCraft アセンブリ
 #               models/bs2_power_htc.sc（HTC 純正）と models/bs2_power_valve.sc（Valve 純正）
@@ -51,6 +52,9 @@ FILAMENT ?= Generic PETG @BBL A1M
 BED ?= Textured PEI Plate
 SUPPORT ?= tree(auto)
 BED_CENTER ?= 90 90
+# スライス結果の検査（tools/check_gcode.py）: 開始 G コードの機種名と、全移動が機種の可動範囲内か。
+# 通らなければ make slice は失敗する。MACHINE を変えたらこれも合わせる
+CHECK_MACHINE ?= A1 mini
 WALL_MOUNT := examples/bs2_wall_mount.scad
 WALL_MOUNT_DEPS := $(WALL_MOUNT) examples/bs2_wall_mount.json steamvr_base_station.scad ../hikari_pbst2/hikari_pbst2.scad
 
@@ -81,5 +85,7 @@ slice: models/bs2_wall_mount.3mf
 		s = json.load(open('models/slice/plate_1.statistics.json'))['summary']; \
 		print(r['error_string'], '%d min, %.1f g' % (s['time'] / 60, s['weight'])); \
 		[print('warning:', w['text']) for w in r.get('warnings', [])]"
+	python3 ../tools/check_gcode.py models/slice/bs2_wall_mount.gcode.3mf "$(CHECK_MACHINE)" \
+		|| { mv models/slice/bs2_wall_mount.gcode.3mf models/slice/REFUSED.gcode.3mf; exit 1; }
 
 .PHONY: step fcstd sc asm slice

@@ -107,6 +107,11 @@ OrcaSlicer 同梱のプロファイルは独自形式なので、Bambu Studio �
 `/opt/bambustudio-bin/resources/profiles/BBL`）を [tools/bbl_profile.py](../tools/bbl_profile.py) で 1 ファイルにまとめて渡す。
 3MF は [tools/orca_project_3mf.py](../tools/orca_project_3mf.py) で作る。
 
+スライス後に [tools/check_gcode.py](../tools/check_gcode.py) で、開始 G コードの機種名（`CHECK_MACHINE`、既定 `A1 mini`）と、
+全移動が機種の可動範囲（造形範囲 + 25 mm、高さは造形範囲まで）に収まることを検査する。通らなければ `make slice` は失敗し、
+ファイルは `REFUSED.gcode.3mf` に改名される。プリセットの `include`（機種ごとの開始・終了 G コード）を読み落として、
+A1 用の終了 G コードが A1 mini で範囲外に動いたことがあるため。
+
 印刷（`bambu` CLI、LAN 接続。steamvr_base_station/ で実行）: 送る前に `--dry-run` で内容を確認する。
 
 ```bash
