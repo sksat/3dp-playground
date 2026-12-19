@@ -63,6 +63,8 @@ function bs2_bottom_mount_recess() = _bottom_mount_recess;
 function bs2_back_mount_recess() = _back_mount_recess;
 function bs2_insert_len() = _insert_len;
 function bs2_screw_d() = 6.35;   // 1/4"-20 呼び径
+// 前面の下端の円弧（平面図）: [中心の Y, 半径]。X = 0 で前面（Y = bs2_front_y()）を通る
+function bs2_front_arc() = [_front_y + _body_bottom_r, _body_bottom_r];
 function bs2_power_jack_pos() = _jack_pos;
 function bs2_power_jack_bore_d() = _jack_bore_d;
 function bs2_power_jack_opening_d() = _jack_opening_d;

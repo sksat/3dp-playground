@@ -2,14 +2,17 @@
 // steamvr_base_station ライブラリの使用例: 石膏ボードの壁に光 PBST-2（石膏クギで留める止め具）で取り付け、
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向ける
 //
-// 外形: 74.8mm x 78.1mm x 72.2mm（幅 x 壁からの出幅 x 高さ、tilt = 30°、pan = 0° のとき）
-//       pan を付けると全体が広がる（pan = ±30° で 118.1mm x 110.0mm x 97.4mm）
+// 外形: 74.8mm x 96.1mm x 81.8mm（幅 x 壁からの出幅 x 高さ、tilt = 30°、pan = 0° のとき）
+//       pan を付けると全体が広がる（pan = ±30° で 120.2mm x 114.8mm x 106.9mm）
 // 使用ネジ: 1/4"-20 六角ボルト 3/8"（9.5mm）x1
 // 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側。付属のビス 4.3x16mm で留める）
 // 依存: steamvr_base_station.scad, hikari_pbst2.scad
 //       フィットチェック用モデル: vendor/IndexHardware（tools/setup_vendor.sh）
 //
 // 構造: 壁板 + 傾いた棚板（ベースステーションの底面を受ける）+ 左右の側板（棚と壁板をつなぐ）。
+//   棚の前端は本体の前面の下端（平面図で半径 48.3 の円弧）に沿わせ、高さ 3mm の止めを付ける。
+//   ボルトを締める前に、傾いた棚から本体が前に滑り落ちないようにするため。
+//   前面カバーは光学窓なので止めは低くしている（視野の下端にかかるかは未確認）
 //   側板はベースステーションの後ろ向きにまっすぐ壁まで延ばすので、pan を付けると左右で長さが変わる。
 //   ベースステーションの背面と壁板の間は左右の側板だけで、中央は抜けている。
 //   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす
@@ -57,7 +60,10 @@ wall_gap = 20;             // 背面の下端の、壁に一番近い角から�
 
 /* [寸法] */
 shelf_t = 8;               // 棚板の厚さ
-shelf_front = 30;          // 底面インサートから棚板の前端まで
+lip = true;                // 棚の前端の止め（ボルトを締める前に本体が滑り落ちないように）
+lip_h = 3;                 // 止めの高さ（棚の上面から。前面カバーは光学窓なので低くする）
+lip_t = 3;                 // 止めの厚さ
+lip_gap = 0.5;             // 本体の前面の下端と止めのすき間
 side_t = 5;                // 側板の厚さ
 below_h = 40;              // 壁板の、棚の上面の延長線より下の高さ
 above_h = 30;              // 壁板の、棚の上面の延長線より上の高さ
@@ -132,10 +138,35 @@ module in_bs_frame() {
     rotate([0, 0, pan]) rotate([tilt, 0, 0]) children();
 }
 
-// 棚板の X 方向の一部（ベースステーション座標、上面 Z = 0 が接地面）
+// 棚板の前端: 本体の前面の下端の円弧（平面図で半径 48.3）から lip_gap + lip_t 外側の円弧
+front_arc = bs2_front_arc();  // [中心の Y, 半径]
+shelf_arc_r = front_arc[1] + lip_gap + lip_t;
+
+// 棚板の前端の円弧（平面、ベースステーション座標）。h: 高さ、z0: 下端
+module shelf_arc_disc(r, z0, h) {
+    translate([0, front_arc[0], z0])
+        cylinder(r = r, h = h, $fn = 180);
+}
+
+// 棚板の X 方向の一部（ベースステーション座標、上面 Z = 0 が接地面）。前端は円弧で切る
 module shelf_slab(x0, w) {
-    translate([x0, -shelf_front, -shelf_t])
-        cube([w, back_y + shelf_front, shelf_t]);
+    intersection() {
+        translate([x0, front_arc[0] - shelf_arc_r - 1, -shelf_t])
+            cube([w, back_y - (front_arc[0] - shelf_arc_r - 1), shelf_t]);
+        shelf_arc_disc(shelf_arc_r, -shelf_t - 1, shelf_t + 2);
+    }
+}
+
+// 棚の前端の止め（ベースステーション座標）: 本体の前面の下端に沿う円弧の壁、高さ lip_h
+module shelf_lip() {
+    intersection() {
+        translate([-shelf_w / 2, front_arc[0] - shelf_arc_r - 1, -0.1])
+            cube([shelf_w, shelf_arc_r + 1, lip_h + 0.1]);  // 円弧の中心より前だけ
+        difference() {
+            shelf_arc_disc(shelf_arc_r, -0.1, lip_h + 0.1);
+            shelf_arc_disc(shelf_arc_r - lip_t, -0.2, lip_h + 0.3);
+        }
+    }
 }
 
 // 壁板の X 方向の一部（世界座標）
@@ -149,6 +180,8 @@ module wall_mount() {
         union() {
             // 棚板
             in_bs_frame() shelf_slab(-shelf_w / 2, shelf_w);
+            // 前端の止め
+            if (lip) in_bs_frame() shelf_lip();
             // 壁板
             wall_slab(wall_x0, wall_x1 - wall_x0, wall_bottom_z, wall_top_z);
             // 側板: 棚板の端と壁板を hull でつなぐ
