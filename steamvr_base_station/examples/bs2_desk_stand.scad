@@ -6,9 +6,11 @@
 // 依存: steamvr_base_station.scad
 //       フィットチェック用モデル: vendor/IndexHardware（tools/setup_vendor.sh）
 //
-// 電源プラグ: 公式ケーブルは L 字プラグ。下向き（plug_angle = 0）に差すとブッシュとケーブルが
-//   接地面より下まで来て置き台の後端にかかるため、ジャックの真下に切り欠きを入れて逃がす。
-//   横向き・上向きなら切り欠きは不要（プラグは plug_angle で回せる）
+// 電源プラグ: 純正ケーブルは L 字プラグで、HTC 版と Valve 版がある（plug_type で切り替え）
+//   HTC 版: 下向き（plug_angle = 0）でもケーブルは背面から約 12mm 離れて垂れ、置き台の後端
+//     （背面 + 6mm）より後ろを通るので切り欠きは不要
+//   Valve 版: 下向きに差すとブッシュとケーブルが接地面より下まで来て置き台の後端にかかるため、
+//     ジャックの真下に切り欠きを入れて逃がす。横向き・上向きなら不要
 //
 // ボルト長の計算:
 //   ねじ込み量 = ボルト長 - (plate_t - head_pocket_h) - パッド段差 0.75mm
@@ -23,6 +25,7 @@ use <../steamvr_base_station.scad>
 /* [表示設定] */
 show_base_station = true;  // フィットチェック用モデル（印刷対象外）
 show_power_plug = true;    // 電源プラグ（L 字。印刷対象外）
+plug_type = "htc";         // [htc:HTC 純正, valve:Valve 純正] 電源プラグの種類
 plug_angle = 0;            // [0:15:345] プラグの向き（0 = 下、90 = -X、180 = 上、270 = +X）
 
 /* [寸法] */
@@ -33,8 +36,9 @@ bolt_clearance = 0.5;  // ボルト穴のクリアランス
 head_af = 11.11;       // ボルト頭の対辺（1/4" 六角: 7/16"）
 head_pocket_h = 4.5;   // ボルト頭ポケット深さ（頭高 4.37mm + 余裕）
 head_tolerance = 0.4;  // ボルト頭ポケットのクリアランス（対辺に加算）
+cable_notch = plug_type == "valve";  // ケーブル逃げの切り欠き（Valve 版だけ必要）
 cable_notch_w = 10;    // ケーブル逃げの切り欠き幅（ブッシュ幅 8 + 余裕）
-cable_notch_y = 18.5;  // 切り欠きの奥端（Y。ブッシュは Y 18.98〜25.98、背面は Y=17.48）
+cable_notch_y = 18.5;  // 切り欠きの奥端（Y。Valve 版のブッシュは Y 18.98〜25.98、背面は Y=17.48）
 
 // =============================================================================
 // 一般パラメータ
@@ -60,7 +64,7 @@ color("white") difference() {
         translate([0, 0, -plate_t - 0.1])
             cylinder(d = bs2_screw_d() + bolt_clearance, h = plate_t + 0.2, $fn = 32);
     // ケーブル逃げ（ジャックの真下、後端から切り欠く）
-    translate([bs2_power_jack_pos()[0] - cable_notch_w / 2, cable_notch_y, -plate_t - 0.1])
+    if (cable_notch) translate([bs2_power_jack_pos()[0] - cable_notch_w / 2, cable_notch_y, -plate_t - 0.1])
         cube([cable_notch_w, plate_min[1] + plate_size[1] - cable_notch_y + 0.1, plate_t + 0.2]);
     // ボルト頭ポケット（下面から）
     bs2_at_bottom_mount()
@@ -71,4 +75,4 @@ color("white") difference() {
 if (show_base_station)
     bs2_model();
 if (show_power_plug)
-    bs2_power_plug_in_jack(angle = plug_angle);
+    bs2_power_plug_in_jack(type = plug_type, angle = plug_angle);

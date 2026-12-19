@@ -56,25 +56,33 @@ bs2_envelope();                                // 外形の包絡箱（前面の
 
 ### 電源プラグ
 
-公式の電源ケーブル（12V、ベースステーションの定格は 12V 833mA）は L 字プラグ。
-角の丸い直方体のブロックの片端から金属の筒（5.5 mm）が垂直に出て、反対の端から角形のブッシュを経てケーブルが出る。
-差すとブロックが背面に沿って寝て、ケーブルはジャックから約 30 mm 離れた位置から背面と平行に出る。
+純正の電源ケーブルは 2 種類あり、どちらも 5.5 mm の筒の L 字プラグ。
+ジャック側は共通で、どちらの本体にも挿さる。違うのは胴の形で、背面から曲がり位置までの距離が変わる。
 ベースステーション側の端（プラグとケーブルの根元）だけをモデル化している。
 
+| `type` | ケーブル | 形 |
+|--------|----------|-----|
+| `"htc"`（既定） | HTC 純正（アダプタ TC NE30W、12V 2.5A、コード一体 2.5 m） | 丸みのある胴（10 x 10）が筒の軸方向に 17 mm 伸び、背面から約 12 mm の位置でケーブルが横に出る |
+| `"valve"` | Valve 純正（V002348-00、アダプタ Chicony A16-010N1A 12V 0.833A、ケーブル 4.5 m） | 平たいブロック（30 x 12 x 厚み 10）が背面に沿って寝て、ジャックから約 30 mm の位置でケーブルが背面と平行に出る |
+
 ```openscad
-bs2_power_plug_in_jack(angle = 0);   // ジャックに差した状態。angle でジャック軸まわりに回す
-bs2_power_plug();                    // プラグ単体（Z=0 がブロックの筒側の面、ケーブルは -Y へ）
+bs2_power_plug_in_jack(type = "htc", angle = 0);  // ジャックに差した状態。angle でジャック軸まわりに回す
+bs2_power_plug("valve");                          // プラグ単体（Z=0 が背面に当たる面、ケーブルは -Y へ）
+bs2_power_plug_htc(head_len = 18);                // 寸法を個別に変える
 ```
 
 - `angle`: ジャック軸（+Y）まわりの右ねじ方向の角度。0 = 下、90 = -X、180 = 上、270 = +X
-  （SolidCraft アセンブリの `Power jack` ジョイントの角度と同じ）。どの角度でも本体とは干渉しない（1 周スイープで確認）
-- **寸法は推定値**: 公式の仕様が無いため、出品写真から筒の外径 5.5 mm を基準に比で見積もった
-  （筒 14、ブロック 30 x 12 x 厚み 10、筒はブロック端から 6.5、ブッシュ 8 x 7 x 6、ケーブル φ4.5）。
-  筒径はジャックの奥の穴（写真で約 φ6.3）から判断した。実物を測ったら `bs2_power_plug()` の引数を差し替える
-- 下向き（angle = 0）だとブッシュの先が接地面より下（Z ≈ -1.1）まで来るので、机に直置きした状態では下向きに差せない
+  （SolidCraft アセンブリの `Power jack` ジョイントの角度と同じ）。どちらの種類もどの角度でも本体とは干渉しない（1 周スイープで確認）
+- **寸法はすべて推定値**（±30% 程度）: 公式の寸法資料が無いため、筒の外径 5.5 mm を基準に写真上の比で見積もった。
+  筒の内径（2.1 / 2.5）も不明。実物を測ったら `bs2_power_plug_htc()` / `bs2_power_plug_valve()` の引数を差し替える
+  - HTC: iFixit の HTC 純正アダプタの製品写真、VIVE Pro Eye ユーザーガイド p49 の図
+  - Valve: 形は iFixit の Valve 純正部品 V002348-00 の写真と Valve のクイックスタートガイドの図で確認。
+    寸法は同じ形・同じ印字（EVERLONG）のケーブルが写った中古出品の写真から見積もった
+- 下向き（angle = 0）に差すと、Valve 版はブッシュの先が接地面より下（Z ≈ -1.1）まで来るので、机に直置きした状態では下向きに差せない。
+  HTC 版は背面から約 12 mm 離れた位置でケーブルが垂れる
 
 例: [examples/bs2_desk_stand.scad](examples/bs2_desk_stand.scad)（底面インサートに下から 1/4"-20 ボルトで固定する置き台。
-下向きに差した L 字プラグを逃がす切り欠き付き。プラグの向きは `plug_angle` で変えられる）
+`plug_type` でプラグの種類を選ぶ。Valve 版のときは下向きのプラグを逃がす切り欠きを入れる。HTC 版のケーブルは置き台の後端より後ろを通るので不要）
 
 ## FreeCAD / SolidCraft
 
@@ -82,14 +90,14 @@ bs2_power_plug();                    // プラグ単体（Z=0 がブロックの
 make -C steamvr_base_station fcstd  # models/base_station.FCStd（座標系を揃えた FreeCAD ドキュメント）
 make -C steamvr_base_station sc     # models/base_station.sc（同じく SolidCraft デザイン）
 make -C steamvr_base_station step   # models/index_basestation.stp（元の座標系の STEP）
-make -C steamvr_base_station asm    # models/bs2_power_assembly.sc（ベースステーション + 電源プラグのアセンブリ）
+make -C steamvr_base_station asm    # models/bs2_power_htc.sc, bs2_power_valve.sc（ベースステーション + 電源プラグのアセンブリ）
 ```
 
-アセンブリ（[power_plug_assembly_solidcraft.json](power_plug_assembly_solidcraft.json)）:
+アセンブリ（HTC 版 [power_plug_htc_solidcraft.json](power_plug_htc_solidcraft.json)、Valve 版 [power_plug_valve_solidcraft.json](power_plug_valve_solidcraft.json)）:
 
 - `BaseStation`（固定）と `PowerPlug`（Barrel / Overmold / Cable）の 2 コンポーネント
 - `Power jack`: 円筒ジョイント（ジャック軸 +Y）。`angle` でケーブルの向き（回転は無制限）、`distance` で抜き差し（0 = 差し込み、0〜20 mm）
-- プラグの寸法はユーザーパラメータ（`block_l`, `barrel_from_end`, `cable_len` など）で変えられる
+- プラグの寸法はユーザーパラメータで変えられる（HTC 版は `head_len`, `relief_at` など、Valve 版は `block_l`, `barrel_from_end` など。どちらも `cable_len`）
 
 STEP は部品ごとのソリッドに分かれている（本体、前面カバー、底面ゴムパッド、1/4"-20 インサート x2、背面ロゴ）。
 自分のデザインに挿入する場合の変換は [base_station_solidcraft.json](base_station_solidcraft.json)
