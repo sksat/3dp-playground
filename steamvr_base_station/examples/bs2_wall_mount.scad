@@ -17,8 +17,8 @@
 //   前面カバーは光学窓なので止めは低くしている（視野の下端にかかるかは未確認）
 //   側板は棚の側面の全長に沿い、壁へはまっすぐ（壁に垂直に）延ばすので、横に向けても腕は短い。
 //   ベースステーションの背面と壁板の間は左右の側板だけで、中央は抜けている。
-//   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす。棚板の後端のジャックの真下には
-//   ケーブルの切り欠きがある（roll = 0 で真下に垂れたケーブルに合わせてある）
+//   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす。側板の間の棚板の後端は、
+//   真下に垂れたケーブルが通るよう背面より少し前で終える（roll = 0 に合わせてある）
 //
 // 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 12mm）を埋めるポケットを掘る。
 //   ポケットの手前は front_t（5mm）で、ビス 16mm のうち 11mm が止め具にかかる。
@@ -158,7 +158,7 @@ head_pocket_d = (head_af + head_tolerance) / cos(30);
 // 止め具の位置 [x, z]（壁の表面上）
 anchors = [for (sx = [-1, 1]) [wall_cx + sx * anchor_x, wall_top_z - anchor_from_top]];
 
-echo(cable_notch_y = cable_notch_y, wall_y = wall_y, wall_x = [wall_x0, wall_x1], wall_bottom_z = wall_bottom_z, wall_top_z = wall_top_z,
+echo(shelf_back_y = shelf_back_y, wall_y = wall_y, wall_x = [wall_x0, wall_x1], wall_bottom_z = wall_bottom_z, wall_top_z = wall_top_z,
      anchors = anchors, screw_engagement = pbst2_screw_engagement(front_t));
 
 // =============================================================================
@@ -193,19 +193,19 @@ module grown_footprint_2d(m) {
 // 上端は shelf_t * tan(shelf_back_bevel) だけ前に下がる（tilt 30° で 2.1mm。本体の底の後ろの角は丸い）
 shelf_back_bevel = max(0, 45 - tilt);
 
-// ケーブルの切り欠き: ジャックの真下の棚板の後端。ブッシュの先から真下に垂れたケーブルが、
-// 棚板の下面（Z = -shelf_t）を通る位置より cable_notch_margin 前まで切る（両方のプラグの大きい方）
-cable_notch_margin = 1;
+// 棚板の後端（左右の側板の間）: ブッシュの先から真下に垂れたケーブルが棚板の下面（Z = -shelf_t）を
+// 通る位置より cable_margin 前で終える（両方のプラグの厳しい方）。ジャックの所だけ切り欠くと、
+// 横に向けたとき（pan）切り欠きの角が印刷時に宙に浮く尖りになるので、側板の間を全幅で下げる
+cable_margin = 1;
 function cable_cross_y(type) =
     let(e = bs2_power_plug_cable_exit(type), j = bs2_power_jack_pos(),
         // plug_angle = 0 のときのプラグ座標 (x, y, z) → ベースステーション座標 (jx - x, jy + z, jz + y)
         p = [j[0] - e[0][0], j[1] + e[0][2], j[2] + e[0][1]])
         p[1] - (p[2] + shelf_t) * tan(tilt) - e[1] / 2;
-cable_notch_y = min([for (t = bs2_power_plug_types()) cable_cross_y(t)]) - cable_notch_margin;
-cable_notch_w = 10;
+shelf_back_y = min(back_y, min([for (t = bs2_power_plug_types()) cable_cross_y(t)]) - cable_margin);
 
-// 棚板の X 方向の一部（ベースステーション座標、上面 Z = 0 が接地面）
-module shelf_slab(x0, w) {
+// 棚板の X 方向の一部（ベースステーション座標、上面 Z = 0 が接地面）。y_end: 後端
+module shelf_slab(x0, w, y_end = back_y) {
     intersection() {
         translate([0, 0, -shelf_t])
             linear_extrude(height = shelf_t)
@@ -214,7 +214,7 @@ module shelf_slab(x0, w) {
                     translate([x0, -200]) square([w, 400]);
                 }
         // 後端の面: 下の縁（Y = back_y, Z = -shelf_t）を通り、上に shelf_back_bevel 倒した平面より前
-        translate([0, back_y, -shelf_t])
+        translate([0, y_end, -shelf_t])
             rotate([shelf_back_bevel, 0, 0])
                 translate([-200, -400, -50]) cube([400, 400, 100]);
     }
@@ -240,7 +240,7 @@ module wall_mount() {
     difference() {
         union() {
             // 棚板
-            in_bs_frame() shelf_slab(-shelf_w / 2, shelf_w);
+            in_bs_frame() shelf_slab(-shelf_w / 2, shelf_w, shelf_back_y);
             // 前端の止め
             if (lip) in_bs_frame() shelf_lip();
             // 壁板
@@ -252,11 +252,6 @@ module wall_mount() {
                     wall_slab(side_wall_x[i], side_t, wall_bottom_z, side_wall_top[i]);
                 }
         }
-        // ケーブルの切り欠き（棚板の後端、ジャックの真下）
-        if (cable_notch_y < back_y)
-            in_bs_frame()
-                translate([bs2_power_jack_pos()[0] - cable_notch_w / 2, cable_notch_y, -shelf_t - 1])
-                    cube([cable_notch_w, back_y - cable_notch_y + 1, shelf_t + 2]);
         // ボルト穴（貫通）とボルト頭ポケット（下面から）
         in_bs_frame() bs2_at_bottom_mount() {
             translate([0, 0, -shelf_t - 0.1])
