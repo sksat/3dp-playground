@@ -22,10 +22,10 @@ env:
   FREECAD_VERSION: 1.1.4
   FREECAD_APPIMAGE: FreeCAD_1.1.4-Linux-x86_64-py311.AppImage
   FREECAD_SHA256: f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434
-  # SolidCraft は AppImage 内の solidcraft-cli（ヘッドレス）だけを使う。SHA256 はリリースの SHA256SUMS.txt の値
+  # SolidCraft は AppImage 内の solidcraft-cli（ヘッドレス）だけを使う。
+  # バージョンは Renovate が上げる。SHA256 はリリースに付く SHA256SUMS.txt で照合する
+  # renovate: datasource=github-releases depName=tangency-labs/solidcraft
   SOLIDCRAFT_VERSION: 0.63.0
-  SOLIDCRAFT_APPIMAGE: solidcraft-0.63.0-linux-x86_64.AppImage
-  SOLIDCRAFT_SHA256: 3546fcdd923fa2d2d331b3101209262dae5b12fa344d858aa8d68d2298c5d2f4
   BOSL2_REF: 79d836cc753cc0b9bcca69da973a3a60a9eb6d14
   NOPSCADLIB_REF: c9baa0ed0faa23e849141c3d8c6728545d6af910
 
@@ -64,26 +64,30 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/appimages-solidcraft
-          key: solidcraft-${{ env.SOLIDCRAFT_SHA256 }}
+          key: solidcraft-${{ env.SOLIDCRAFT_VERSION }}
 
       - name: Download SolidCraft AppImage
         if: steps.cache-solidcraft.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/appimages-solidcraft && cd ~/appimages-solidcraft
-          curl -fsSL -o "$SOLIDCRAFT_APPIMAGE" "https://github.com/tangency-labs/solidcraft/releases/download/v$SOLIDCRAFT_VERSION/$SOLIDCRAFT_APPIMAGE"
+          base="https://github.com/tangency-labs/solidcraft/releases/download/v$SOLIDCRAFT_VERSION"
+          curl -fsSL -o solidcraft.AppImage "$base/solidcraft-$SOLIDCRAFT_VERSION-linux-x86_64.AppImage"
+          curl -fsSL -o SHA256SUMS.txt "$base/SHA256SUMS.txt"
 
       - name: Set up OpenSCAD, FreeCAD and SolidCraft
         run: |
           cd ~/appimages
           printf '%s  %s\n' "$OPENSCAD_SHA256" "$OPENSCAD_APPIMAGE" "$FREECAD_SHA256" "$FREECAD_APPIMAGE" | sha256sum -c -
           chmod +x "$OPENSCAD_APPIMAGE" "$FREECAD_APPIMAGE"
-          (cd ~/appimages-solidcraft && printf '%s  %s\n' "$SOLIDCRAFT_SHA256" "$SOLIDCRAFT_APPIMAGE" | sha256sum -c - \
-            && chmod +x "$SOLIDCRAFT_APPIMAGE")
+          (cd ~/appimages-solidcraft \
+            && sum=$(awk -v f="solidcraft-$SOLIDCRAFT_VERSION-linux-x86_64.AppImage" '$2 == f { print $1 }' SHA256SUMS.txt) \
+            && test -n "$sum" && printf '%s  solidcraft.AppImage\n' "$sum" | sha256sum -c - \
+            && chmod +x solidcraft.AppImage)
           # FUSE を使わずに展開して中身を直接実行する
           mkdir -p ~/tools/openscad ~/tools/freecad ~/tools/solidcraft
           (cd ~/tools/openscad && ~/appimages/"$OPENSCAD_APPIMAGE" --appimage-extract > /dev/null)
           (cd ~/tools/freecad && ~/appimages/"$FREECAD_APPIMAGE" --appimage-extract > /dev/null)
-          (cd ~/tools/solidcraft && ~/appimages-solidcraft/"$SOLIDCRAFT_APPIMAGE" --appimage-extract > /dev/null)
+          (cd ~/tools/solidcraft && ~/appimages-solidcraft/solidcraft.AppImage --appimage-extract > /dev/null)
           # FreeCAD の AppRun は QT_QPA_PLATFORM=xcb を強制するので、同じ環境変数を設定して本体を直接呼ぶ
           root=~/tools/freecad/squashfs-root
           cat > ~/tools/freecad-offscreen <<EOF
