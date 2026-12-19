@@ -1,0 +1,151 @@
+# v2 case floor (the tray): the floor and the walls' lowest 20 mm, with what holds the parts that stand on it
+# (DESIGN.md, v2). First draft, not yet split for the A1 mini bed.
+#   - the board: its straight bottom edge in a rail (as v1), its I/O bracket's fold screwed to a ledge outside the I/O
+#     end (as v1). Its far end is held by the exhaust duct, which takes the board's rear-bracket holes (ducts_v2.py),
+#     so v1's rear-hole block is gone and the rail's lips stop where the duct's bottom wall takes over.
+#   - the ducts: pads 0.1 mm under the intake funnel's bottom plate and the exhaust duct's bottom
+#   - the fans: pads 0.1 mm under their frames, with the frame's cable-exit bump relieved (as v1); openings and screw
+#     holes where the fans reach down into the tray's walls
+#   - the PSU: two cross bars it stands on with a lip on its outer side, a stop at its socket face below the sockets,
+#     its rear window and two lower screws in the I/O end wall
+#   - the rim the walls and the end plates slide over (as v1), cut away where the fans and the PSU reach the walls
+#
+# Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes floor_v2.FCStd.
+import os
+import uuid
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+P = dict(
+    wall=3.0, corner_r=4.0,
+    ix=(0.0, 423.1), iy=(-103.5, 100.6), iz1=180.0,     # layout_v2's case_inside
+    tray_h=20.0, tray_rim=(4.0, 10.0), rim_gap=0.3,
+    pcb_t=1.6, clr=0.4, io_slot_clr=0.3,
+    m3_clear=3.4, insert_d=4.2, insert_l=6.0,
+    fan=120.0, fan_hole=5.0, fan_pitch=105.0, fan_open=117.0, fan_zc=64.5,
+    intake_fan_x=(0.0, 121.0),            # on the heatsink-side wall, flush with the I/O end
+    end_fan_x=(397.5, 422.5), end_fan_yc=14.6,
+    psu=(0.5, 143.0, -91.5, -5.5, 5.0, 155.0), psu_clr=0.8, psu_stop_clr=0.5,
+    psu_sockets_z=19.0,                   # the modular sockets on its front face start here
+    rail_lip_x1=286.0,                    # the exhaust duct's bottom wall runs along the PCB from X 287.5
+    pad_gap=0.1,
+)
+
+
+def box(x0, y0, z0, x1, y1, z1):
+    return Part.makeBox(x1 - x0, y1 - y0, z1 - z0, V(x0, y0, z0))
+
+
+def cyl(c, d, h, axis):
+    return Part.makeCylinder(d / 2, h, V(*c), V(*axis))
+
+
+def _pad_under(shape, z_cut, z_top):
+    """A pad from the floor to z_top under the footprint of shape's lowest part, read off a cut at z_cut."""
+    faces = [Part.Face(w) for w in shape.slice(V(0, 0, 1), z_cut)]
+    pad = faces[0].extrude(V(0, 0, 1))
+    for f in faces[1:]:
+        pad = pad.fuse(f.extrude(V(0, 0, 1)))
+    pad.translate(V(0, 0, -z_cut))
+    pad = pad.common(box(-1000, -1000, -0.01, 1000, 1000, z_top))
+    return pad
+
+
+def tray(ducts=None):
+    w, th, t, clr = P["wall"], P["tray_h"], P["pcb_t"], P["clr"]
+    (ix0, ix1), (iy0, iy1) = P["ix"], P["iy"]
+    px0, px1, py0, py1, pz0, pz1 = P["psu"]
+    big = 2000.0
+
+    outer = box(ix0 - w, iy0 - w, -w, ix1 + w, iy1 + w, P["iz1"] + w)
+    outer = outer.makeFillet(P["corner_r"], outer.Edges)
+    shell = outer.cut(box(ix0, iy0, 0.0, ix1, iy1, P["iz1"])).common(box(-big, -big, -big, big, big, th))
+
+    rt, rh = P["tray_rim"]; g = P["rim_gap"]
+    rim = box(ix0, iy0, 0.0, ix1, iy1, th).fuse(box(ix0 + g, iy0 + g, th - 0.01, ix1 - g, iy1 - g, th + rh))
+    rim = rim.cut(box(ix0 + rt, iy0 + rt, -1.0, ix1 - rt, iy1 - rt, th + rh + 1))
+    fx0, fx1 = P["intake_fan_x"]
+    eyc, half = P["end_fan_yc"], P["fan"] / 2
+    rim = rim.cut([box(ix0 - 1, iy0 - 1, -1.0, ix0 + rt + 1, iy1 + 1, th + rh + 1),           # I/O end: PSU, bracket, funnel
+                   box(fx0 - 1, iy1 - rt - 1, -1.0, fx1 + 1, iy1 + 1, th + rh + 1),           # intake fan
+                   box(ix1 - rt - 1, eyc - half - 1, -1.0, ix1 + 1, eyc + half + 1, th + rh + 1)])   # end fan
+    floor = shell.fuse(rim)
+
+    # board rail: PCB edge sits at Z 3; lips 2.3 mm up on the heatsink side (heatsink starts Z 5.5) and in the 2 mm gap
+    # between PCB and backplate on the other side
+    lx1 = P["rail_lip_x1"]
+    rail = box(ix0, -1.9, 0.0, 307.0, 4.0, 3.0).fuse([box(ix0, t + clr, 2.9, lx1, 4.0, 5.3),
+                                                       box(ix0, -1.8, 2.9, lx1, -clr, 5.3)])
+    floor = floor.fuse(rail)
+
+    # I/O end: slot for the bracket, notch for its tab, ledge outside with an insert for the screw through its fold
+    ins_d, ins_l = P["insert_d"], P["insert_l"]
+    sy0, sy1 = -1.0 - P["io_slot_clr"], 26.5 + P["io_slot_clr"]
+    io_hole = (-12.3, 6.7)
+    ledge = box(-w - 13.5, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((*io_hole, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
+    floor = floor.cut([box(-w - 1, sy0, 7.0, 1.0, sy1, big), box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)]).fuse(ledge)
+
+    # PSU: rear window (a border is left for the screws) and the two lower rear screws, #6-32 clearance
+    floor = floor.cut([box(-w - 1, py0 + 9.0, pz0 + 9.0, 1.0, py1 - 9.0, pz1 - 9.0)] +
+                      [cyl((-w - 1, y, pz0 + 6.0), 3.8, w + 2, (1, 0, 0)) for y in (py0 + 6.0, py1 - 6.0)])
+    for x0 in (px0 + 2.0, px1 - 17.0):
+        floor = floor.fuse([box(x0, iy0, 0.0, x0 + 15.0, py1, pz0),
+                            box(x0, iy0, pz0 - 0.01, x0 + 15.0, py0 - P["psu_clr"], pz0 + 12.0)])
+    floor = floor.fuse(box(px1 + P["psu_stop_clr"], py0 + 6.0, 0.0, px1 + P["psu_stop_clr"] + 5.0, py1 - 6.0,
+                           P["psu_sockets_z"] - 4.0))
+
+    # fans: pads under the frames, cable-exit bump relieved
+    fz0 = P["fan_zc"] - half
+    pad_top = fz0 - P["pad_gap"]
+    pads = [box(fx0, iy1 - 25.6, -0.01, fx1, iy1, pad_top),
+            box(P["end_fan_x"][0] + 0.1, eyc - half, -0.01, P["end_fan_x"][1], eyc + half, pad_top)]
+    pads = [p.cut(box(p.BoundBox.Center.x - 8.0, p.BoundBox.Center.y - 8.0, pad_top - 0.6, p.BoundBox.Center.x + 8.0,
+                      p.BoundBox.Center.y + 8.0, big)) if i == 0 else
+            p.cut(box(-big, p.BoundBox.Center.y - 8.0, pad_top - 0.6, big, p.BoundBox.Center.y + 8.0, big))
+            for i, p in enumerate(pads)]
+    floor = floor.fuse(pads)
+    # fan openings and the lower screw holes where the fans reach into the tray's walls
+    s = P["fan_pitch"] / 2
+    fxc = (fx0 + fx1) / 2
+    cuts = [cyl((fxc, iy1 - 1, P["fan_zc"]), P["fan_open"], w + 2, (0, 1, 0)),
+            cyl((ix1 - 1, eyc, P["fan_zc"]), P["fan_open"], w + 2, (1, 0, 0))]
+    cuts += [cyl((fxc + d, iy1 - 1, P["fan_zc"] - s), P["fan_hole"], w + 2, (0, 1, 0)) for d in (-s, s)]
+    cuts += [cyl((ix1 - 1, eyc + d, P["fan_zc"] - s), P["fan_hole"], w + 2, (1, 0, 0)) for d in (-s, s)]
+    floor = floor.cut(cuts)
+
+    # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3)
+    if ducts:
+        body, exhaust = ducts
+        floor = floor.fuse([_pad_under(body, 3.5, 2.5 - P["pad_gap"]), _pad_under(exhaust, 3.05, 2.5 - P["pad_gap"])])
+    return floor.removeSplitter()
+
+
+def write(path=os.path.join(HERE, "floor_v2.FCStd")):
+    def part(name):
+        p = os.path.join(HERE, "print", name + ".FCStd")
+        d = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == p), None) or \
+            App.openDocument(p, hidden=True)
+        return d.getObject("Body").Shape
+    shape = tray((part("duct_intake_v2_body"), part("duct_exhaust_v2")))
+    doc = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == path), None)
+    if doc is None:
+        doc = App.newDocument("floor_v2")
+        doc.Uid = str(uuid.uuid4())   # FreeCAD 26.3 gives every new document the same Uid; two open at once loop forever
+        body = doc.addObject("Part::Feature", "Body")
+    else:
+        body = doc.getObject("Body")
+    body.Shape = shape
+    doc.recompute()
+    doc.saveAs(path) if os.path.abspath(doc.FileName or "") != path else doc.save()
+    b = shape.BoundBox
+    print("floor_v2", shape.isValid(), len(shape.Solids), [round(v, 1) for v in (b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax)],
+          "volume cm3", round(shape.Volume / 1000, 1))
+    return doc
+
+
+if __name__ == "__main__":
+    write()
