@@ -14,6 +14,7 @@ Valve 公式 CAD によるフィットチェック用 3D モデル。
 | 底面インサート | 左右中央、背面から 17.5 mm | `bs2_at_bottom_mount()` |
 | 背面インサート | 左右中央、接地面から 51.9 mm | `bs2_at_back_mount()`, `bs2_back_mount_z()` |
 | 接地面 → 底面インサート端面 | 0.75 mm（ゴムパッド厚） | `bs2_bottom_mount_recess()` |
+| 電源ジャック | 背面、中央から +X 16.4、接地面から 28.4。開口 φ9.46、奥に φ8.38 x 深さ 3.0 の凹み | `bs2_at_power_jack()`, `bs2_power_jack_pos()` |
 
 ボルト長は「インサート長 7.62 mm + 段差 + 締結する板厚」を超えないようにする（超えるとインサートの奥に当たる）。
 
@@ -50,9 +51,27 @@ bs2_at_back_mount() cylinder(d = 6.85, h = 8, center = true);    // 背面イン
 bs2_envelope();                                // 外形の包絡箱（前面の曲面は含まない箱）
 ```
 
-`bs2_at_*_mount()` の子要素は Z=0 がインサートのある面（接地面 / 背面）、+Z が本体に入る向き（ネジの差し込み方向）。
+`bs2_at_*_mount()` / `bs2_at_power_jack()` の子要素は Z=0 がインサートやジャックのある面（接地面 / 背面）、
++Z が本体に入る向き（ネジやプラグの差し込み方向）。
 
-例: [examples/bs2_desk_stand.scad](examples/bs2_desk_stand.scad)（底面インサートに下から 1/4"-20 ボルトで固定する置き台）
+### 電源プラグ
+
+公式の電源ケーブルは L 字（直角）プラグ。ベースステーション側の端（プラグとケーブルの根元）だけをモデル化している。
+
+```openscad
+bs2_power_plug_in_jack(angle = 0);   // ジャックに差した状態。angle はケーブルの向き
+bs2_power_plug();                    // プラグ単体（Z=0 が先端、ケーブルは -Y へ）
+```
+
+- `angle`: ジャック軸（+Y）まわりの右ねじ方向の角度。0 = 下、90 = -X、180 = 上、270 = +X
+  （SolidCraft アセンブリの `Power jack` ジョイントの角度と同じ）
+- **寸法は仮**: 公式の仕様が見つからないため、5.5 x 2.1 mm 直角成形プラグの一般的な形にしてある
+  （先端 φ8 x 4、ヘッド φ10 x 11、張り出し 9、ブッシュ φ7→φ4 x 10、ケーブル φ3.5）。
+  先端径だけはジャックの凹み φ8.38 に入るよう決めた。実物を測ったら `bs2_power_plug()` の引数を差し替える
+- 金属の筒は凹みの底より奥（ジャック内部）に入る。公式モデルのそこは空洞で、干渉はない
+
+例: [examples/bs2_desk_stand.scad](examples/bs2_desk_stand.scad)（底面インサートに下から 1/4"-20 ボルトで固定する置き台。
+下向きに差した L 字プラグのケーブルを逃がす切り欠き付き）
 
 ## FreeCAD / SolidCraft
 
@@ -60,7 +79,14 @@ bs2_envelope();                                // 外形の包絡箱（前面の
 make -C steamvr_base_station fcstd  # models/base_station.FCStd（座標系を揃えた FreeCAD ドキュメント）
 make -C steamvr_base_station sc     # models/base_station.sc（同じく SolidCraft デザイン）
 make -C steamvr_base_station step   # models/index_basestation.stp（元の座標系の STEP）
+make -C steamvr_base_station asm    # models/bs2_power_assembly.sc（ベースステーション + 電源プラグのアセンブリ）
 ```
+
+アセンブリ（[power_plug_assembly_solidcraft.json](power_plug_assembly_solidcraft.json)）:
+
+- `BaseStation`（固定）と `PowerPlug`（Barrel / Overmold / Cable）の 2 コンポーネント
+- `Power jack`: 円筒ジョイント（ジャック軸 +Y）。`angle` でケーブルの向き、`distance` で抜き差し（0 = 差し込み、0〜20 mm）
+- プラグの寸法はユーザーパラメータ（`head_len`, `arm_len`, `cable_len` など）で変えられる
 
 STEP は部品ごとのソリッドに分かれている（本体、前面カバー、底面ゴムパッド、1/4"-20 インサート x2、背面ロゴ）。
 自分のデザインに挿入する場合の変換は [base_station_solidcraft.json](base_station_solidcraft.json)

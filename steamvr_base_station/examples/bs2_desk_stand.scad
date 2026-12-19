@@ -6,18 +6,22 @@
 // 依存: steamvr_base_station.scad
 //       フィットチェック用モデル: vendor/IndexHardware（tools/setup_vendor.sh）
 //
+// 電源プラグ: 公式ケーブルは L 字プラグで、下向きに差すとケーブルが置き台の後端にかかるため
+//   ジャックの真下に切り欠き（cable_notch_w 幅）を入れて逃がす
+//
 // ボルト長の計算:
 //   ねじ込み量 = ボルト長 - (plate_t - head_pocket_h) - パッド段差 0.75mm
 //   3/8" の場合 9.5 - 3.5 - 0.75 ≒ 5.3mm（インサート長 7.62mm 未満なので底付きしない）
 //   1/2"（12.7mm）だと 8.5mm になりインサートを突き抜けるので使わない
 //
 // ビルド:
-//   openscad -o bs2_desk_stand.stl -D 'show_base_station=false' bs2_desk_stand.scad
+//   openscad -o bs2_desk_stand.stl -D 'show_base_station=false' -D 'show_power_plug=false' bs2_desk_stand.scad
 
 use <../steamvr_base_station.scad>
 
 /* [表示設定] */
 show_base_station = true;  // フィットチェック用モデル（印刷対象外）
+show_power_plug = true;    // 電源プラグ（L 字、下向き。印刷対象外）
 
 /* [寸法] */
 margin = 6;            // 本体外形からプレート端までの余白
@@ -27,6 +31,8 @@ bolt_clearance = 0.5;  // ボルト穴のクリアランス
 head_af = 11.11;       // ボルト頭の対辺（1/4" 六角: 7/16"）
 head_pocket_h = 4.5;   // ボルト頭ポケット深さ（頭高 4.37mm + 余裕）
 head_tolerance = 0.4;  // ボルト頭ポケットのクリアランス（対辺に加算）
+cable_notch_w = 6;     // ケーブル逃げの切り欠き幅（ケーブル φ3.5 + 余裕）
+cable_notch_y = 20;    // 切り欠きの奥端（Y。ケーブル中心は Y=23.98）
 
 // =============================================================================
 // 一般パラメータ
@@ -51,6 +57,9 @@ color("white") difference() {
     bs2_at_bottom_mount()
         translate([0, 0, -plate_t - 0.1])
             cylinder(d = bs2_screw_d() + bolt_clearance, h = plate_t + 0.2, $fn = 32);
+    // ケーブル逃げ（ジャックの真下、後端から切り欠く）
+    translate([bs2_power_jack_pos()[0] - cable_notch_w / 2, cable_notch_y, -plate_t - 0.1])
+        cube([cable_notch_w, plate_min[1] + plate_size[1] - cable_notch_y + 0.1, plate_t + 0.2]);
     // ボルト頭ポケット（下面から）
     bs2_at_bottom_mount()
         translate([0, 0, -plate_t - 0.1])
@@ -59,3 +68,5 @@ color("white") difference() {
 
 if (show_base_station)
     bs2_model();
+if (show_power_plug)
+    bs2_power_plug_in_jack(angle = 0);
