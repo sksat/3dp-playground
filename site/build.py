@@ -9,6 +9,9 @@
 OpenSCAD (.scad) は色付き 3MF → GLB、STL、PNG サムネイルを生成する。
 FreeCAD (.FCStd) はトップレベルのディレクトリ直下にあるものだけをモデルとみなし
 (parts/ 以下はアセンブリから参照される部品)、GUI をオフスクリーンで起動して GLB を書き出す。
+SolidCraft (.sc) もトップレベルのディレクトリ直下にあるものだけをモデルとみなし、
+solidcraft-cli で色付き 3MF・STL・STEP と PNG サムネイルを書き出し、3MF から GLB を作る。
+保存時に有効だったコンフィギュレーションで描画する。
 1 つのモデルが失敗してもビルド全体は止めず、失敗はページとレポートに残す。
 """
 
@@ -48,7 +51,7 @@ EMPTY_MARKER = "Current top level object is empty"
 
 @dataclasses.dataclass
 class Model:
-    kind: str  # "openscad" | "freecad"
+    kind: str  # "openscad" | "freecad" | "solidcraft"
     rel: str  # リポジトリルートからの相対パス
     library: str
     title: str = ""
@@ -100,6 +103,10 @@ def discover(repo: Path) -> list[Model]:
             )
         for fc in sorted(top.glob("*.FCStd")):
             models.append(Model("freecad", fc.relative_to(repo).as_posix(), top.name))
+        for sc in sorted(top.glob("*.sc")):
+            models.append(
+                Model("solidcraft", sc.relative_to(repo).as_posix(), top.name)
+            )
     return models
 
 
@@ -160,7 +167,7 @@ def load_metadata(models: list[Model]) -> dict[str, Library]:
                 lib.summary = main.summary
         lib.title = lib.title or lib.name
     for m in models:
-        if m.kind == "freecad":
+        if m.kind in ("freecad", "solidcraft"):
             lib = libs[m.library]
             m.title = lib.title if lib.title != lib.name else m.stem
             m.summary = lib.summary
@@ -363,10 +370,105 @@ def build_freecad(m: Model, out: Path, args) -> None:
         m.error = "GLB への変換に失敗しました"
 
 
+def build_solidcraft(m: Model, out: Path, args) -> None:
+    src = REPO / m.rel
+    dst = out / "files" / m.slug
+    dst.mkdir(parents=True, exist_ok=True)
+    cli = shlex.split(args.solidcraft)
+    log: list[str] = []
+    # GLB の書き出しは曲面が粗いので、細かく分割される 3MF から GLB を作る
+    f3mf, fstl, fstep = (dst / f"{m.stem}.{ext}" for ext in ("3mf", "stl", "step"))
+    rc = run(
+        [
+            *cli,
+            "run",
+            "--in",
+            str(src),
+            "--out",
+            str(f3mf),
+            "--out",
+            str(fstl),
+            "--out",
+            str(fstep),
+        ],
+        log,
+        args.timeout,
+    )
+    if rc or not f3mf.exists():
+        m.status, m.error, m.log = (
+            "failed",
+            "SolidCraft で 3MF を書き出せませんでした",
+            "\n".join(log),
+        )
+        return
+    m.files["3mf"] = f3mf.name
+    for k, f in (("stl", fstl), ("step", fstep)):
+        if f.exists():
+            m.files[k] = f.name
+
+    try:
+        parts = meshio.read_3mf(str(f3mf))
+        if not parts:
+            raise ValueError("3MF にメッシュがありません")
+        m.stats = meshio.parts_stats(parts)
+        meshio.write_glb(
+            str(dst / f"{m.stem}.glb"),
+            meshio.transform_parts(parts, meshio.ZUP_MM_TO_YUP_M),
+            m.stem,
+        )
+        m.files["glb"] = f"{m.stem}.glb"
+    except Exception as e:  # noqa: BLE001
+        log.append(f"GLB 変換に失敗: {e!r}")
+
+    # 手元で撮ったスクリーンショットがあればそれを使い、無ければ CLI で描画する
+    png = src.with_suffix(".png")
+    if png.exists():
+        shutil.copy(png, dst / png.name)
+        m.files["png"] = png.name
+    else:
+        w, h = args.thumb_size.split(",")
+        fpng = dst / f"{m.stem}.png"
+        if (
+            run(
+                [
+                    *cli,
+                    "snapshot",
+                    "--in",
+                    str(src),
+                    "--out",
+                    str(fpng),
+                    "--width",
+                    w,
+                    "--height",
+                    h,
+                    "--no-grid",
+                ],
+                log,
+                args.timeout,
+            )
+            == 0
+            and fpng.exists()
+        ):
+            m.files["png"] = fpng.name
+
+    m.log = "\n".join(log)
+    if "glb" in m.files:
+        m.status = "ok"
+    else:
+        m.status, m.error = "failed", "Web 表示用の GLB を生成できませんでした"
+
+
+BUILDERS = {
+    "openscad": build_openscad,
+    "freecad": build_freecad,
+    "solidcraft": build_solidcraft,
+}
+
+
 def build_one(m: Model, out: Path, args) -> Model:
     t = time.monotonic()
     try:
-        (build_openscad if m.kind == "openscad" else build_freecad)(m, out, args)
+        BUILDERS[m.kind](m, out, args)
     except Exception as e:  # noqa: BLE001
         m.status, m.error = "failed", f"内部エラー: {e!r}"
     m.seconds = round(time.monotonic() - t, 1)
@@ -419,7 +521,10 @@ def card(m: Model) -> str:
     else:
         thumb = '<div class="nothumb">プレビューなし</div>'
     badge = '<span class="badge fail">ビルド失敗</span>' if m.status == "failed" else ""
-    kind = '<span class="badge">FreeCAD</span>' if m.kind == "freecad" else ""
+    kind = {
+        "freecad": '<span class="badge">FreeCAD</span>',
+        "solidcraft": '<span class="badge">SolidCraft</span>',
+    }.get(m.kind, "")
     return f"""<a class="card" href="{href}">
 <div class="thumb">{thumb}</div>
 <div class="body"><h3>{e(m.title)}</h3>{badge}{kind}
@@ -470,7 +575,7 @@ def render_index(libs: dict[str, Library], models: list[Model]) -> str:
     )
     body = f"""<div class="intro">
 <h1>モデル一覧</h1>
-<p>OpenSCAD ライブラリのサンプルと FreeCAD モデル {len(shown)} 件。カードを開くとブラウザ上で 3D 表示できます。</p>
+<p>OpenSCAD ライブラリのサンプルと FreeCAD・SolidCraft モデル {len(shown)} 件。カードを開くとブラウザ上で 3D 表示できます。</p>
 {note}
 <nav class="libs">{"".join(nav)}</nav>
 </div>
@@ -490,7 +595,12 @@ def render_model(m: Model, lib: Library) -> str:
     else:
         viewer = f'<div class="viewer-error"><strong>{e(m.error or "表示できません")}</strong></div>'
 
-    labels = {"3mf": "3MF（マルチカラー）", "stl": "STL", "glb": "GLB（表示用）"}
+    labels = {
+        "3mf": "3MF（マルチカラー）",
+        "stl": "STL",
+        "step": "STEP",
+        "glb": "GLB（表示用）",
+    }
     downloads = "".join(
         f'<a class="dl" href="{base}{e(m.files[k])}" download>{v}</a>'
         for k, v in labels.items()
@@ -512,6 +622,10 @@ def render_model(m: Model, lib: Library) -> str:
     if m.kind == "openscad":
         facts.append(
             "<dt>描画パラメータ</dt><dd>ファイル内の既定値（Customizer プリセットは未適用）</dd>"
+        )
+    if m.kind == "solidcraft":
+        facts.append(
+            "<dt>描画パラメータ</dt><dd>保存時のパラメータとコンフィギュレーション</dd>"
         )
     header = f"<h2>ヘッダーコメント</h2><pre>{e(m.header)}</pre>" if m.header else ""
     log_open = " open" if m.status == "failed" else ""
@@ -545,11 +659,17 @@ def main() -> int:
         default=os.environ.get("FREECAD", "FreeCAD"),
         help="GUI 版の FreeCAD (freecadcmd では色が取れない)",
     )
+    ap.add_argument(
+        "--solidcraft",
+        default=os.environ.get("SOLIDCRAFT", "solidcraft-cli"),
+        help="solidcraft-cli（GUI 版の AppImage なら 'solidcraft --cli'）",
+    )
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=900, help="1 コマンドあたりの秒数")
     ap.add_argument("--thumb-size", default="800,600")
     ap.add_argument("--only", help="パスにこの文字列を含むモデルだけビルドする")
     ap.add_argument("--skip-freecad", action="store_true")
+    ap.add_argument("--skip-solidcraft", action="store_true")
     ap.add_argument(
         "--strict", action="store_true", help="失敗したモデルがあれば終了コード 1"
     )
@@ -582,6 +702,8 @@ def main() -> int:
         models = [m for m in models if args.only in m.rel]
     if args.skip_freecad:
         models = [m for m in models if m.kind != "freecad"]
+    if args.skip_solidcraft:
+        models = [m for m in models if m.kind != "solidcraft"]
     libs = load_metadata(models)
 
     # FreeCAD は重く並列に向かないので先に投入し、OpenSCAD を並行して流す

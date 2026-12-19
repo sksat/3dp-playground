@@ -34,7 +34,8 @@
 
 `main` への push ごとに GitHub Actions（`.github/workflows/pages.yml`）がすべてのモデルをレンダリングし、GitHub Pages に公開する。
 OpenSCAD は `color()` の色を保った 3MF から GLB を、FreeCAD はアセンブリ全体を GLB に書き出して表示する。
-各モデルのページから 3MF（マルチカラー）・STL をダウンロードできる。
+SolidCraft は `solidcraft-cli` で外観の色付き 3MF を書き出し、そこから GLB を作る（保存時のコンフィギュレーションで描画）。
+各モデルのページから 3MF（マルチカラー）・STL（SolidCraft は STEP も）をダウンロードできる。
 
 手元でビルドする場合:
 
@@ -47,7 +48,8 @@ uv run python -m http.server -d _site 8000   # http://localhost:8000/
 
 - OpenSCAD（Manifold 対応版。`--enable=lazy-union` が使える nightly 推奨）と BOSL2・NopSCADlib
 - FreeCAD 1.1（GUI 版。ウィンドウは出さずにオフスクリーンで起動する）
-- 実行ファイルの場所は `OPENSCAD` / `FREECAD` 環境変数か `--openscad` / `--freecad` で指定する。FreeCAD を省くときは `--skip-freecad`
+- SolidCraft の `solidcraft-cli`（AppImage 版なら `--solidcraft 'solidcraft --cli'`）
+- 実行ファイルの場所は `OPENSCAD` / `FREECAD` / `SOLIDCRAFT` 環境変数か `--openscad` / `--freecad` / `--solidcraft` で指定する。省くときは `--skip-freecad` / `--skip-solidcraft`
 
 何も描画しない `.scad`（ライブラリ本体）はモデルとして扱わず、ライブラリのソースとして一覧に載せる。
 ビルドに失敗したモデルもページは生成され、ログを確認できる。
