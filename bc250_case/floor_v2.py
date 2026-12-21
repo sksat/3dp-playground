@@ -36,6 +36,7 @@ P = dict(
     psu_sockets_z=19.0,                   # the modular sockets on its front face start here
     rail_lip_x1=286.0,                    # the exhaust duct's bottom wall runs along the PCB from X 287.5
     pad_gap=0.1,
+    foot=(20.0, 1.0), feet=((15.0, -88.0), (215.0, -88.0), (408.0, -88.0), (15.0, 86.0), (215.0, 86.0), (408.0, 86.0)),
 )
 
 
@@ -57,7 +58,9 @@ SCREWS = dict(
     py_top=(20.0, 100.0, 170.0, 250.0, 310.0, 400.0),
     ny_top=(20.0, 100.0, 200.0, 250.0, 320.0, 400.0),
     end_bot=(-80.0, 90.0), end_top=(-80.0, -20.0, 50.0, 90.0),   # end-fan wall, clear of the fan (Y -46..76)
-    io_bot=(-98.0,), io_top=(50.0, 90.0),            # I/O end: the rim corner beyond the PSU; the +Y half's top
+    # I/O end: the rim corner beyond the PSU, and a block of rim at Y 44 for the +Y half (its corner is the intake
+    # fan's; Y 41..47 is clear of the funnel's wall, X 19, and of its lid boss, from Y 48.7); the +Y half's top
+    io_bot=(-98.0, 44.0), io_top=(50.0, 90.0),
 )
 
 
@@ -91,7 +94,8 @@ def tray(ducts=None):
     rim = rim.cut([box(ix0 - 1, IO_RIM_Y, -1.0, ix0 + rt + 1, iy1 + 1, th + rh + 1),
                    box(fx0 - 1, iy1 - rt - 1, -1.0, fx1 + 1, iy1 + 1, th + rh + 1),           # intake fan
                    box(ix1 - rt - 1, eyc - half - 1, -1.0, ix1 + 1, eyc + half + 1, th + rh + 1)])   # end fan
-    floor = shell.fuse(rim)
+    io_block = box(ix0, 41.0, 0.0, ix0 + rt, 47.0, th).fuse(box(ix0 + g, 41.0, th - 0.01, ix0 + rt, 47.0, th + rh))
+    floor = shell.fuse([rim, io_block])
 
     # board rail: PCB edge sits at Z 3; lips 2.3 mm up on the heatsink side (heatsink starts Z 5.5) and in the 2 mm gap
     # between PCB and backplate on the other side
@@ -140,6 +144,10 @@ def tray(ducts=None):
         floor = floor.fuse([_pad_under(body, 3.5, top), _pad_under(exhaust, 3.05, top)] +
                            [cyl((x, y, -0.01), ducts_v2.PI["pin_d"], 4.5 - 0.1, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]] +
                            [cyl((x, y, -0.01), 8.0, top, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]])   # fills the pad's hole
+    # feet: 1 mm recesses for stick-on rubber bumpers (20 mm), one in each floor piece (corners, and the long sides'
+    # middles), clear of the dovetail sockets. Printed floor-down, the recess is a 21 mm bridge 1 mm up
+    fd, fdep = P["foot"]
+    floor = floor.cut([cyl((x, y, -w - 0.01), fd + 1.0, fdep + 0.01, (0, 0, 1)) for x, y in P["feet"]])
     return floor.removeSplitter()
 
 
