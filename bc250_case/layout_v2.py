@@ -185,11 +185,14 @@ def build(doc_name="layout_v2"):
     # case inside, derived from the parts and the keep-out zones: a plain box, flat on every side (a slant behind the
     # intake fan and a jog at the I/O end made the sides look uneven)
     outl = doc.addObject("App::DocumentObjectGroup", "Case_inside")
-    y_psu = pb.YMin - 12.0                                               # the PSU fan's breathing gap to the wall
-    x_end = eb.XMax + 0.5
+    # the outside is rounded to 430 x 210 x 190 mm (3 mm walls): the end fan 1.5 mm off the end wall, the intake fan
+    # 0.5 mm off the heatsink-side wall, 11.9 mm in front of the PSU's fan, 9 mm over the board's plugs (Z 175)
     y_fan = ib.YMax + 0.5
+    y_psu = y_fan - 204.0                                                # the PSU fan's breathing gap to the wall
+    x_end = 424.0
+    assert x_end > eb.XMax and pb.YMin - y_psu > 11.0
     plan = [V(0, y_psu, 0), V(x_end, y_psu, 0), V(x_end, y_fan, 0), V(0, y_fan, 0)]
-    top = 180.0                                                          # board power plugs (Z 175) and the PCIe cable
+    top = 184.0                                                          # board power plugs (Z 175) and the PCIe cable
     shell = Part.Face(Part.makePolygon(plan + [plan[0]])).extrude(V(0, 0, top))
     o = doc.addObject("Part::Feature", "case_inside")
     o.Shape = shell

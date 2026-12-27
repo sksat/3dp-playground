@@ -1,11 +1,11 @@
 # v2 case walls and top (DESIGN.md, v2): everything above the tray (floor_v2.py), split for the A1 mini's bed (print/)
 # and the P3C's (print_p3c/).
-#   - one honeycomb band runs round all four walls at the same height (Z 18..122) on one grid: it is the guard in front
+#   - one honeycomb band runs round all four walls at the same height (Z 20..122) on one grid: it is the guard in front
 #     of both fans and the PSU's fan, and the vents everywhere else. 10 mm cells (under the 12 mm test finger) on
 #     1.8 mm ribs, flat-topped, so wherever a wall prints upright the cell sides lean at 60 deg and their tops are
 #     short bridges. Cells keep off the screws, the seams and the I/O end's openings.
 #   - side walls (+Y: the heatsink side with the intake fan; -Y: the PSU's intake side): flat panels from the tray's
-#     edge (Z 6) to the top's (Z 180), three pieces each on the A1 mini and two on the P3C, printed outer face down. They slide over the tray rim and the
+#     edge (Z 8) to the top's (Z 184), three pieces each on the A1 mini and two on the P3C, printed outer face down. They slide over the tray rim and the
 #     top rim (as v1) and screw into heat-set inserts in both rims (floor_v2.SCREWS).
 #   - the end walls hang from the top, split where it has a seam along X (Y 40 on the A1 mini), and print with it
 #     upside down. The I/O
@@ -33,13 +33,13 @@ P, SCREWS, box, cyl = F.P, F.SCREWS, F.box, F.cyl
 
 W = dict(
     top_rim=(7.0, 10.0),
-    band_z=174.0, seam_gap=0.2,
+    band_z=178.0, seam_gap=0.2,          # the top plate thickened 6 mm round each joint
     dovetail_clr=0.15,                  # tapered like the floor's (floor_v2.SPLIT), narrow end up
     clamps=((33.0, 38.5, 125.0), (207.5, 223.5, 147.0)),   # v1: X range and the edge height under each clamp
-    # the honeycomb band: above the screws into the tray rim (Z 11) so its lower edge runs straight, up to the fans'
+    # the honeycomb band: above the screws into the tray rim (Z 13) so its lower edge runs straight, up to the fans'
     # openings' top (Z 122.5); only the fans' upper screws (Z 117) stand in it, on small solid pads. It leaves the
-    # bottom 11 mm of the fans' openings and the top 17 mm of the PSU's fan (Z 21..139) behind solid wall.
-    band=(18.0, 122.0), band_end=8.0,    # Z range; margin from the walls' ends
+    # bottom 13.5 mm of the fans' openings and the top 17 mm of the PSU's fan (Z 21..139) behind solid wall.
+    band=(20.0, 122.0), band_end=8.0,    # Z range; margin from the walls' ends
     cell=10.0, rib=1.8,
     keep_screw=4.5, keep_seam=3.0, keep_open=5.0,       # solid round screws, along seams, round openings
 )

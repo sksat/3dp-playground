@@ -1,6 +1,7 @@
-# v2 case floor (the tray): the floor and the walls' lowest 6 mm, with what holds the parts that stand on it
-# (DESIGN.md, v2), split for the A1 mini's bed (print/) and the P3C's (print_p3c/). The tray's edge stays under the fans' openings (from Z 6.5), so the walls'
-# honeycomb band (walls_v2.py) lies wholly in the walls and no cell crosses the joint.
+# v2 case floor (the tray): the floor and the walls' lowest 8 mm, with what holds the parts that stand on it
+# (DESIGN.md, v2), split for the A1 mini's bed (print/) and the P3C's (print_p3c/). The tray's edge stays low, so the
+# walls' honeycomb band (walls_v2.py) lies wholly in the walls and no cell crosses the joint; at Z 8 it keeps the A1
+# mini's top pieces, with the end walls hanging from them (176 mm + the 3 mm plate), within its 180 mm.
 #   - the board: its straight bottom edge in a rail (as v1), its I/O bracket's fold screwed to a ledge outside the I/O
 #     end (as v1). Its far end is held by the exhaust duct, which takes the board's rear-bracket holes (ducts_v2.py),
 #     so v1's rear-hole block is gone and the rail's lips stop where the duct's bottom wall takes over.
@@ -25,8 +26,8 @@ import ducts_v2  # noqa: E402
 
 P = dict(
     wall=3.0, corner_r=4.0,
-    ix=(0.0, 423.1), iy=(-103.5, 100.6), iz1=180.0,     # layout_v2's case_inside
-    tray_h=6.0, tray_rim=(4.0, 10.0), rim_gap=0.3,
+    ix=(0.0, 424.0), iy=(-103.4, 100.6), iz1=184.0,     # layout_v2's case_inside: outside 430 x 210 x 190 mm
+    tray_h=8.0, tray_rim=(4.0, 10.0), rim_gap=0.3,
     pcb_t=1.6, clr=0.4, io_slot_clr=0.3,
     m3_clear=3.4, insert_d=4.2, insert_l=6.0,
     fan=120.0, fan_hole=5.0, fan_pitch=105.0, fan_open=117.0, fan_zc=64.5,
@@ -51,7 +52,7 @@ IO_RIM_Y = -93.0                      # the tray rim at the I/O end stops here (
 # screws that hold the walls (walls_v2.py), shared so the inserts in the tray and the top line up with the holes:
 # side walls into the tray rim (bottom, Z 25) and the top rim (top, Z 175); the end walls into the rims across X
 SCREWS = dict(
-    z_bot=11.0, z_top=175.0,                     # mid-height of the tray rim (Z 6..16) and the top rim
+    z_bot=13.0, z_top=179.0,                     # mid-height of the tray rim (Z 8..18) and the top rim (Z 174..184)
     py_bot=(170.0, 250.0, 310.0, 400.0),             # no tray rim under the intake fan (X 0..122)
     ny_bot=(50.0, 110.0, 200.0, 250.0, 320.0, 400.0),
     py_top=(20.0, 100.0, 170.0, 250.0, 310.0, 400.0),
@@ -286,8 +287,10 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
 
 def report(prof, name, sh):
     """Prints whether a piece fits the profile's bed (its two longest sides; the build height is at least as large)."""
+    import MeshPart
     bed = PROFILES[prof]["bed"]
-    d = sorted((sh.BoundBox.XLength, sh.BoundBox.YLength, sh.BoundBox.ZLength))
+    b = MeshPart.meshFromShape(Shape=sh, LinearDeflection=0.05, AngularDeflection=0.2).BoundBox   # the shape's own box
+    d = sorted((b.XLength, b.YLength, b.ZLength))                                                  # runs large on lofts
     print(prof, name, f"fits {bed:.0f}" if d[1] <= bed and d[2] <= bed else "TOO BIG", [round(v, 1) for v in d])
 
 
