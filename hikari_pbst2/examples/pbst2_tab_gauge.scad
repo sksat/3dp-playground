@@ -1,15 +1,20 @@
 // 光 PBST-2 のツメの段階試験片
-// hikari_pbst2 ライブラリの付属品: ツメ（ブロック同士をつなぐ T 字の突起）の幅と出っ張りを、
-// 溝の寸法を段階的に変えた試験片を当てて決める（ツメは写真からの推定で、実物で確かめたい）
+// hikari_pbst2 ライブラリの付属品: ツメ（ブロック同士をつなぐ T 字の突起）が嵌る T 字の溝を、
+// 寸法を段階的に変えて並べた試験片。ツメの寸法は写真からの推定なので、実物を嵌めて決める
 //
-// 外形: 1 個 14mm x 10mm x 5mm、幅 5 個 + 出っ張り 6 個を 4mm 間隔で並べる（つながっていない）
-// 使用パーツ: なし（PBST-2 のブロックに当てて使う）
+// 外形: 1 個 14mm x 10mm x 5mm、16 個を 4mm 間隔で並べる（つながっていない）
+// 使用パーツ: なし（PBST-2 のブロックのツメに嵌めて使う）
 // 依存: なし
 //
-// 使い方: ブロックを壁に当たる面を下にして机に置き、試験片も机に置いて、溝をツメに向けて横から押し当てる。
-//   試験片の溝のある面がブロックの側面にぴったり当たれば、溝はツメより大きい。
-//   W の列（溝の奥行きは十分）で当たる最小の幅がツメの先端の幅、
-//   P の列（溝の幅は十分）で当たる最小の奥行きがツメの出っ張り
+// 溝の形（上から見て）: 溝のある面（Y = 0）に根元が通る開口（幅 neck、壁の厚さ wall）、
+//   その奥に先端が入る空洞（幅 head、奥行き head_t）。下（机側）と溝のある面に開き、天井は slot_h。
+//   隣のブロックの切り欠きと同じく、ツメに上からかぶせると先端が空洞に入って横に抜けなくなる
+//
+// 使い方: ブロックを壁に当たる面を下にして机に置き、試験片を溝を下にしてツメに上からかぶせる。
+//   試験片が机まで下りて、溝のある面がブロックの側面にぴったり当たれば嵌っている。
+//   H の列（空洞の幅を変える）で嵌る最小がツメの先端の幅、
+//   P の列（壁 + 空洞の奥行きを変える）で嵌る最小がツメの出っ張り、
+//   N の列（開口の幅を変える）で嵌る最小がツメの根元の幅。それぞれ他の寸法は余裕を持たせてある
 //
 // 造形: 使うときの向きから上下を逆さにする（print_orientation = true）。溝は上に開くので、
 //   ツメが当たる溝の縁に 1 層目の潰れが出ず、天井のブリッジも無い（サポートも要らない）。
@@ -24,10 +29,15 @@ part = "all";              // [all, base, label] 出力する部分
 print_orientation = false; // 造形の向き（上下逆さ、底面 Z = 0）
 
 /* [段階] */
-widths = [4.6, 4.8, 5.0, 5.2, 5.4];        // W の列: 溝の幅（ツメの先端の幅、推定 4.8）
-protrusions = [1.4, 1.6, 1.8, 2.0, 2.2, 2.4]; // P の列: 溝の奥行き（ツメの出っ張り、推定 1.9）
-w_depth = 3;               // W の列の溝の奥行き（どの出っ張りより深く）
-p_width = 6.5;             // P の列の溝の幅（どの先端の幅より広く）
+heads = [4.6, 4.8, 5.0, 5.2, 5.4];             // H の列: 空洞の幅（ツメの先端の幅、推定 4.8）
+protrusions = [1.4, 1.6, 1.8, 2.0, 2.2, 2.4];  // P の列: 壁 + 空洞の奥行き（ツメの出っ張り、推定 1.9）
+necks = [2.8, 3.0, 3.2, 3.4, 3.6];             // N の列: 開口の幅（ツメの根元の幅、推定 3.2）
+
+/* [余裕を持たせる寸法] */
+wall = 0.8;                // 開口の壁の厚さ（根元の長さ、推定 1.0 より薄く。2 周で刷れる厚さ）
+head_free = 5.8;           // H 以外の列の空洞の幅（どの先端より広く）
+head_t_free = 1.8;         // H と N の列の空洞の奥行き（wall と足してどの出っ張りより深く）
+neck_free = 3.8;           // N 以外の列の開口の幅（どの根元より広く、空洞より狭く）
 slot_h = 3.5;              // 溝の高さ（机から。ツメの高さ推定 2.5 + 余裕）
 
 /* [寸法] */
@@ -41,50 +51,53 @@ label_depth = 0.6;         // 数字の深さ（3 層）
 // =============================================================================
 // 小数 1 桁の文字列（str(5.0) は "5" になるので）
 function f1(v) = let(t = round(v * 10)) str(floor(t / 10), ".", t % 10);
-// 試験片の一覧: [溝の幅, 溝の奥行き, ラベル]
+// 試験片の一覧: [開口の幅, 空洞の幅, 空洞の奥行き, ラベル]
 pieces = concat(
-    [for (w = widths) [w, w_depth, str("W", f1(w))]],
-    [for (p = protrusions) [p_width, p, str("P", f1(p))]]);
+    [for (h = heads) [neck_free, h, head_t_free, str("H", f1(h))]],
+    [for (p = protrusions) [neck_free, head_free, p - wall, str("P", f1(p))]],
+    [for (n = necks) [n, head_free, head_t_free, str("N", f1(n))]]);
 cols = 4;
 function piece_pos(i) = [(i % cols) * (piece[0] + gap), -floor(i / cols) * (piece[1] + gap), 0];
 
 // =============================================================================
 // モジュール
 // =============================================================================
-// 溝: 溝のある面（Y = 0）の中央、机側（Z = 0）から slot_h まで、手前と下に開く
-module slot(w, d) {
-    translate([piece[0] / 2 - w / 2, -0.1, -0.1])
-        cube([w, d + 0.1, slot_h + 0.1]);
+// T 字の溝: 溝のある面（Y = 0）の中央、机側（Z = 0）から slot_h まで
+module t_slot(neck, head, head_t) {
+    translate([piece[0] / 2, 0, -0.1]) {
+        translate([-neck / 2, -0.1, 0]) cube([neck, wall + 0.2, slot_h + 0.1]);
+        translate([-head / 2, wall, 0]) cube([head, head_t, slot_h + 0.1]);
+    }
 }
 
 module label_shape(txt, h) {
-    translate([piece[0] / 2, piece[1] * 0.62, piece[2] - label_depth])
+    translate([piece[0] / 2, piece[1] * 0.68, piece[2] - label_depth])
         linear_extrude(h)
             text(txt, size = label_size, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
 }
 
-module gauge_base(w, d, txt) {
+module gauge_base(pc) {
     difference() {
         cube(piece);
-        slot(w, d);
-        label_shape(txt, label_depth + 0.1);
+        t_slot(pc[0], pc[1], pc[2]);
+        label_shape(pc[3], label_depth + 0.1);
     }
 }
 
-// =============================================================================
-// 出力
-// =============================================================================
 // 造形の向き: X 軸まわりに 180° 回し、上面を Z = 0 に
 module orient() {
     if (print_orientation) translate([0, 0, piece[2]]) rotate([180, 0, 0]) children();
     else children();
 }
 
+// =============================================================================
+// 出力
+// =============================================================================
+for (pc = pieces) assert(pc[0] < pc[1] - 0.6, "開口が空洞より広い");
 orient() for (i = [0:len(pieces) - 1])
     translate(piece_pos(i)) {
-        pc = pieces[i];
         if (part == "all" || part == "base")
-            color("royalblue") gauge_base(pc[0], pc[1], pc[2]);
+            color("royalblue") gauge_base(pieces[i]);
         if (part == "all" || part == "label")
-            color("black") label_shape(pc[2], label_depth);
+            color("black") label_shape(pieces[i][3], label_depth);
     }
