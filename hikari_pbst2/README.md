@@ -37,4 +37,4 @@ echo(pbst2_screw_engagement(5));              // 板厚 5mm のときビスが�
 
 例: [examples/pbst2_plate.scad](examples/pbst2_plate.scad)（止め具 2 個で壁に留める板）
 
-ツメの寸法を確かめる段階試験片: [examples/pbst2_tab_gauge.scad](examples/pbst2_tab_gauge.scad)（ツメが嵌る T 字の溝の、先端の幅・出っ張り・根元の幅を変えた 11 個。ツメに上からかぶせて、嵌る最小の溝がツメの寸法）
+ツメの寸法を確かめる段階試験片: [examples/pbst2_tab_gauge.scad](examples/pbst2_tab_gauge.scad)（ツメが嵌る T 字の溝 11 個を、先端の幅・出っ張り・根元の幅を変えて棒 1 本に並べたもの。溝をツメに上からかぶせて、嵌る最小の溝がツメの寸法）
