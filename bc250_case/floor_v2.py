@@ -36,7 +36,6 @@ P = dict(
     psu_sockets_z=19.0,                   # the modular sockets on its front face start here
     rail_lip_x1=286.0,                    # the exhaust duct's bottom wall runs along the PCB from X 287.5
     pad_gap=0.1,
-    foot=(20.0, 1.0),                     # stick-on rubber bumpers; where they go depends on the split (PROFILES)
 )
 
 
@@ -172,15 +171,13 @@ PROFILES = {
         # joint centres: per X seam, Y positions for each row (-Y first); per column, X positions along the Y seam
         x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (45.0, 80.0))},
         y_joints=((55.0, 100.0), (185.0, 250.0), (300.0, 350.0)),   # 12 mm thickened round each: clear of the X seams
-        feet=((15.0, -88.0), (215.0, -88.0), (408.0, -88.0), (15.0, 86.0), (215.0, 86.0), (408.0, 86.0)),
     ),
     # P3C (256 x 256 x 260 mm): the whole width fits, so 2 pieces with one seam across X at 200 (each piece within
-    # 256 mm with the I/O ledge and the tongues). Joints at Y +-25 and +-60: off the rail and clear of the feet (Y +-86)
+    # 256 mm with the I/O ledge and the tongues). Joints at Y +-25 and +-60, off the rail
     "p3c": dict(
         bed=256.0, out="print_p3c", x=(200.0,), y=None,
         x_joints={200.0: ((-60.0, -25.0, 25.0, 60.0),)},
         y_joints=(),
-        feet=((15.0, -88.0), (240.0, -88.0), (408.0, -88.0), (15.0, 86.0), (240.0, 86.0), (408.0, 86.0)),
     ),
 }
 
@@ -255,11 +252,7 @@ def split(floor, profile="a1mini"):
                 D = D.fuse(box(xc - 12.0, sy - 16.0, -w, xc + 12.0, sy - sg, bz)).cut(
                     _dovetail((xc, sy), -90, -w, bz + w, dc, 1.0))
             pieces[(1, c)], pieces[(0, c)] = U, D
-    # feet: 1 mm recesses for stick-on rubber bumpers (20 mm), clear of the dovetail sockets. Printed floor-down, the
-    # recess is a 21 mm bridge 1 mm up
-    fd, fdep = P["foot"]
-    feet = [cyl((x, y, -w - 0.01), fd + 1.0, fdep + 0.01, (0, 0, 1)) for x, y in Q["feet"]]
-    return {f"floor_v2_{r * ncol + c + 1}": sh.cut(feet).removeSplitter() for (r, c), sh in pieces.items()}
+    return {f"floor_v2_{r * ncol + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
 
 
 def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
