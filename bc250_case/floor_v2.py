@@ -1,5 +1,5 @@
 # v2 case floor (the tray): the floor and the walls' lowest 6 mm, with what holds the parts that stand on it
-# (DESIGN.md, v2), split for the A1 mini bed. The tray's edge stays under the fans' openings (from Z 6.5), so the walls'
+# (DESIGN.md, v2), split for the A1 mini's bed (print/) and the P3C's (print_p3c/). The tray's edge stays under the fans' openings (from Z 6.5), so the walls'
 # honeycomb band (walls_v2.py) lies wholly in the walls and no cell crosses the joint.
 #   - the board: its straight bottom edge in a rail (as v1), its I/O bracket's fold screwed to a ledge outside the I/O
 #     end (as v1). Its far end is held by the exhaust duct, which takes the board's rear-bracket holes (ducts_v2.py),
@@ -36,7 +36,7 @@ P = dict(
     psu_sockets_z=19.0,                   # the modular sockets on its front face start here
     rail_lip_x1=286.0,                    # the exhaust duct's bottom wall runs along the PCB from X 287.5
     pad_gap=0.1,
-    foot=(20.0, 1.0), feet=((15.0, -88.0), (215.0, -88.0), (408.0, -88.0), (15.0, 86.0), (215.0, 86.0), (408.0, 86.0)),
+    foot=(20.0, 1.0),                     # stick-on rubber bumpers; where they go depends on the split (PROFILES)
 )
 
 
@@ -144,35 +144,45 @@ def tray(ducts=None):
         floor = floor.fuse([_pad_under(body, 3.5, top), _pad_under(exhaust, 3.05, top)] +
                            [cyl((x, y, -0.01), ducts_v2.PI["pin_d"], 4.5 - 0.1, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]] +
                            [cyl((x, y, -0.01), 8.0, top, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]])   # fills the pad's hole
-    # feet: 1 mm recesses for stick-on rubber bumpers (20 mm), one in each floor piece (corners, and the long sides'
-    # middles), clear of the dovetail sockets. Printed floor-down, the recess is a 21 mm bridge 1 mm up
-    fd, fdep = P["foot"]
-    floor = floor.cut([cyl((x, y, -w - 0.01), fd + 1.0, fdep + 0.01, (0, 0, 1)) for x, y in P["feet"]])
     return floor.removeSplitter()
 
 
-# ---- split for the A1 mini bed: 3 x 2 pieces ----
-# Seams across X at 150 (past the PSU's stop, X 148.5) and 285 (short of the exhaust duct, X 287.5); one seam along X at
-# Y -3.7, in the strip between the PSU (Y -5.5) and the board rail (from Y -1.9), so no seam runs through the rail.
-# Joints are v1's dovetails, through the floor (Z -3) up to Z 2.4, the top of the duct pads: around each joint the
-# floor is thickened to that height, which clears everything that stands on the floor (the lowest, the ducts, sit at
-# 2.5). Tongues point +X across the X seams and -Y across the Y seam (the +Y pieces carry them, so the sockets are cut
-# in the plain floor under the PSU and not through the rail). Across the X seams an M3 x 16 through ears on each wall
-# pulls the seam shut (as v1); the Y seam has no room for ears (the PSU and the bracket at the I/O end, the end fan at
-# the other), the end walls bridge it.
+# ---- split for the printer's bed ----
+# PROFILES says, per printer, where the seams go; SPLIT holds what every profile shares. Joints are v1's dovetails,
+# through the floor (Z -3) up to Z 2.4, the top of the duct pads: around each joint the floor is thickened to that
+# height, which clears everything that stands on the floor (the lowest, the ducts, sit at 2.5). Tongues point +X across
+# the X seams and -Y across a Y seam (the +Y pieces carry them, so the sockets are cut in the plain floor under the PSU
+# and not through the rail). Across the X seams an M3 x 16 through ears on each wall pulls the seam shut (as v1); a Y
+# seam has no room for ears (the PSU and the bracket at the I/O end, the end fan at the other), the end walls bridge it.
 SPLIT = dict(
-    x=(150.0, 285.0), y=-3.7, seam_gap=0.2, band_z=2.4,
+    seam_gap=0.2, band_z=2.4,
     # the dovetails taper 2 deg a flank, narrow end up: the socket's piece is lowered over the tongue, wide end first,
     # and seated, the tongue's piece cannot rise out of it. Straight ones (v1) left the seam free to shift up and down
     # until screwed; narrow end down (tried first, test print 2026-12-27) was better but left the tongue's piece the
     # free one, the wrong way round. The clearance is v1's tested 0.15 (0.084 mm square to the flanks), the same all
     # the way up
     dovetail_clr=0.15, taper_deg=2.0,
-    # joint centres along each seam: per X seam, Y positions for the -Y row and the +Y row; per column, X positions
-    x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (45.0, 80.0))},
-    y_joints=((55.0, 100.0), (185.0, 250.0), (300.0, 350.0)),   # 12 mm thickened round each: clear of the X seams
     ear_depth=10.0,
 )
+PROFILES = {
+    # A1 mini (180 mm bed): 3 x 2 pieces. Seams across X at 150 (past the PSU's stop, X 148.5) and 285 (short of the
+    # exhaust duct, X 287.5); one along X at Y -3.7, between the PSU (Y -5.5) and the board rail (from Y -1.9)
+    "a1mini": dict(
+        bed=180.0, out="print", x=(150.0, 285.0), y=-3.7,
+        # joint centres: per X seam, Y positions for each row (-Y first); per column, X positions along the Y seam
+        x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (45.0, 80.0))},
+        y_joints=((55.0, 100.0), (185.0, 250.0), (300.0, 350.0)),   # 12 mm thickened round each: clear of the X seams
+        feet=((15.0, -88.0), (215.0, -88.0), (408.0, -88.0), (15.0, 86.0), (215.0, 86.0), (408.0, 86.0)),
+    ),
+    # P3C (256 x 256 x 260 mm): the whole width fits, so 2 pieces with one seam across X at 200 (each piece within
+    # 256 mm with the I/O ledge and the tongues). Joints at Y +-25 and +-60: off the rail and clear of the feet (Y +-86)
+    "p3c": dict(
+        bed=256.0, out="print_p3c", x=(200.0,), y=None,
+        x_joints={200.0: ((-60.0, -25.0, 25.0, 60.0),)},
+        y_joints=(),
+        feet=((15.0, -88.0), (240.0, -88.0), (408.0, -88.0), (15.0, 86.0), (240.0, 86.0), (408.0, 86.0)),
+    ),
+}
 
 
 def _tongue(grow=0.0):
@@ -197,55 +207,62 @@ def _dovetail(origin, angle, z0, h, clr=0.0, ext=0.0):
     return sh
 
 
-def split(floor):
+def split(floor, profile="a1mini"):
     import math
-    S = SPLIT
+    S, Q = SPLIT, PROFILES[profile]
     w, big = P["wall"], 2000.0
     sg, bz, dc = S["seam_gap"] / 2, S["band_z"], S["dovetail_clr"]
     m3 = P["m3_clear"]
     (ix0, ix1), (iy0, iy1) = P["ix"], P["iy"]
-    xs = (-big,) + S["x"] + (big,)
-    ys = (-big, S["y"], big)
+    xs = (-big,) + Q["x"] + (big,)
+    ys = (-big, Q["y"], big) if Q["y"] is not None else (-big, big)
+    ncol, nrow = len(xs) - 1, len(ys) - 1
     pieces = {}
-    for r in range(2):
-        for c in range(3):
-            x0 = xs[c] + (sg if c > 0 else 0.0); x1 = xs[c + 1] - (sg if c < 2 else 0.0)
-            y0 = ys[r] + (sg if r > 0 else 0.0); y1 = ys[r + 1] - (sg if r < 1 else 0.0)
+    for r in range(nrow):
+        for c in range(ncol):
+            x0 = xs[c] + (sg if c > 0 else 0.0); x1 = xs[c + 1] - (sg if c < ncol - 1 else 0.0)
+            y0 = ys[r] + (sg if r > 0 else 0.0); y1 = ys[r + 1] - (sg if r < nrow - 1 else 0.0)
             pieces[(r, c)] = floor.common(box(x0, y0, -big, x1, y1, big))
     # X seams: tongue on the left piece, socket in the right
-    for c, sx in enumerate(S["x"]):
-        for r in range(2):
+    for c, sx in enumerate(Q["x"]):
+        for r in range(nrow):
             L, R = pieces[(r, c)], pieces[(r, c + 1)]
-            for yc in S["x_joints"][sx][r]:
+            for yc in Q["x_joints"][sx][r]:
                 L = L.fuse([box(sx - 20.0, yc - 12.0, -w, sx - sg, yc + 12.0, bz), _dovetail((sx, yc), 0, -w, bz + w)])
                 R = R.fuse(box(sx + sg, yc - 12.0, -w, sx + 16.0, yc + 12.0, bz)).cut(
                     _dovetail((sx, yc), 0, -w, bz + w, dc, 1.0))
             # ears on the wall's inside face with an M3 x 16 across the seam (teardrop top: no bridge), nut on the right
-            y_wall, side = (iy0, -1) if r == 0 else (iy1, 1)
-            yb, zb = y_wall - side * 6.0, 11.0
-            hole = cyl((sx - 9.0, yb, zb), m3, 18.0, (1, 0, 0)).fuse(
-                Part.Face(Part.makePolygon([V(sx - 9.0, yb - 1.2, zb + 1.2), V(sx - 9.0, yb, zb + 2.4),
-                                            V(sx - 9.0, yb + 1.2, zb + 1.2), V(sx - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
-            ey0, ey1 = sorted((y_wall, y_wall - side * S["ear_depth"]))
-            rn = 3.35
-            nut = Part.Face(Part.makePolygon([V(sx + 5.6, yb + rn * math.cos(math.radians(a)), zb + rn * math.sin(math.radians(a)))
-                                              for a in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
-            L = L.fuse(box(sx - 8.0, ey0, -0.01, sx - sg, ey1, 18.0)).cut(hole)
-            R = R.fuse(box(sx + sg, ey0, -0.01, sx + 8.0, ey1, 18.0)).cut([hole, nut])
+            walls = ([(iy0, -1)] if r == 0 else []) + ([(iy1, 1)] if r == nrow - 1 else [])
+            for y_wall, side in walls:
+                yb, zb = y_wall - side * 6.0, 11.0
+                hole = cyl((sx - 9.0, yb, zb), m3, 18.0, (1, 0, 0)).fuse(
+                    Part.Face(Part.makePolygon([V(sx - 9.0, yb - 1.2, zb + 1.2), V(sx - 9.0, yb, zb + 2.4),
+                                                V(sx - 9.0, yb + 1.2, zb + 1.2), V(sx - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
+                ey0, ey1 = sorted((y_wall, y_wall - side * S["ear_depth"]))
+                rn = 3.35
+                nut = Part.Face(Part.makePolygon([V(sx + 5.6, yb + rn * math.cos(math.radians(a)), zb + rn * math.sin(math.radians(a)))
+                                                  for a in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
+                L = L.fuse(box(sx - 8.0, ey0, -0.01, sx - sg, ey1, 18.0)).cut(hole)
+                R = R.fuse(box(sx + sg, ey0, -0.01, sx + 8.0, ey1, 18.0)).cut([hole, nut])
             pieces[(r, c)], pieces[(r, c + 1)] = L, R
     # Y seam: tongue on the +Y piece pointing -Y, socket in the -Y piece
-    sy = S["y"]
-    for c in range(3):
-        U, D = pieces[(1, c)], pieces[(0, c)]
-        for xc in S["y_joints"][c]:
-            U = U.fuse([box(xc - 12.0, sy + sg, -w, xc + 12.0, sy + 4.0, bz), _dovetail((xc, sy), -90, -w, bz + w)])
-            D = D.fuse(box(xc - 12.0, sy - 16.0, -w, xc + 12.0, sy - sg, bz)).cut(
-                _dovetail((xc, sy), -90, -w, bz + w, dc, 1.0))
-        pieces[(1, c)], pieces[(0, c)] = U, D
-    return {f"floor_v2_{r * 3 + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
+    if Q["y"] is not None:
+        sy = Q["y"]
+        for c in range(ncol):
+            U, D = pieces[(1, c)], pieces[(0, c)]
+            for xc in Q["y_joints"][c]:
+                U = U.fuse([box(xc - 12.0, sy + sg, -w, xc + 12.0, sy + 4.0, bz), _dovetail((xc, sy), -90, -w, bz + w)])
+                D = D.fuse(box(xc - 12.0, sy - 16.0, -w, xc + 12.0, sy - sg, bz)).cut(
+                    _dovetail((xc, sy), -90, -w, bz + w, dc, 1.0))
+            pieces[(1, c)], pieces[(0, c)] = U, D
+    # feet: 1 mm recesses for stick-on rubber bumpers (20 mm), clear of the dovetail sockets. Printed floor-down, the
+    # recess is a 21 mm bridge 1 mm up
+    fd, fdep = P["foot"]
+    feet = [cyl((x, y, -w - 0.01), fd + 1.0, fdep + 0.01, (0, 0, 1)) for x, y in Q["feet"]]
+    return {f"floor_v2_{r * ncol + c + 1}": sh.cut(feet).removeSplitter() for (r, c), sh in pieces.items()}
 
 
-def write(path=os.path.join(HERE, "floor_v2.FCStd")):
+def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
     def part(name):
         p = os.path.join(HERE, "print", name + ".FCStd")
         d = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == p), None) or \
@@ -265,11 +282,20 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd")):
     b = shape.BoundBox
     print("floor_v2", shape.isValid(), len(shape.Solids), [round(v, 1) for v in (b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax)],
           "volume cm3", round(shape.Volume / 1000, 1))
-    for name, sh in split(shape).items():
-        ducts_v2._save(os.path.join(HERE, "print"), name, sh)
-        d = sorted((sh.BoundBox.XLength, sh.BoundBox.YLength))
-        print(name, "fits 180" if d[1] <= 180.0 else "TOO BIG", [round(v, 1) for v in d])
+    for prof in profiles:
+        out = os.path.join(HERE, PROFILES[prof]["out"])
+        os.makedirs(out, exist_ok=True)
+        for name, sh in split(shape, prof).items():
+            ducts_v2._save(out, name, sh)
+            report(prof, name, sh)
     return doc
+
+
+def report(prof, name, sh):
+    """Prints whether a piece fits the profile's bed (its two longest sides; the build height is at least as large)."""
+    bed = PROFILES[prof]["bed"]
+    d = sorted((sh.BoundBox.XLength, sh.BoundBox.YLength, sh.BoundBox.ZLength))
+    print(prof, name, f"fits {bed:.0f}" if d[1] <= bed and d[2] <= bed else "TOO BIG", [round(v, 1) for v in d])
 
 
 if __name__ == "__main__":

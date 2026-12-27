@@ -214,7 +214,7 @@ def intake_funnel():
     tpm = Part.makeBox(x1 - x0, ym + 2.0, tz1 - tz0, V(x0, -2.0, tz0))
     fins = Part.makeBox(240.0, 27.6 + 0.4 - 2.0, 122.0, V(47.0, 2.0, 3.0))
     fan = Part.makeBox(q["fan_x"][1] - q["fan_x"][0] + 4, 30.0, z1 - z0 + 10, V(q["fan_x"][0] - 2, q["fan_in_y"], z0 - 5))
-    outside = Part.makeBox(50.0, 200.0, 200.0, V(-50.0, -50.0, -20.0))              # beyond the case's end wall (X 0)
+    outside = Part.makeBox(50.0, 200.0, 200.0, V(-49.7, -50.0, -20.0))              # 0.3 mm off the I/O end wall (X 0)
     return body.cut([tpm, fins, fan, outside]), lid.cut([tpm, fins, fan, outside])
 
 

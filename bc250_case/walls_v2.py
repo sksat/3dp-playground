@@ -1,16 +1,18 @@
-# v2 case walls and top (DESIGN.md, v2): everything above the tray (floor_v2.py), split for the A1 mini bed.
+# v2 case walls and top (DESIGN.md, v2): everything above the tray (floor_v2.py), split for the A1 mini's bed (print/)
+# and the P3C's (print_p3c/).
 #   - one honeycomb band runs round all four walls at the same height (Z 18..122) on one grid: it is the guard in front
 #     of both fans and the PSU's fan, and the vents everywhere else. 10 mm cells (under the 12 mm test finger) on
 #     1.8 mm ribs, flat-topped, so wherever a wall prints upright the cell sides lean at 60 deg and their tops are
 #     short bridges. Cells keep off the screws, the seams and the I/O end's openings.
 #   - side walls (+Y: the heatsink side with the intake fan; -Y: the PSU's intake side): flat panels from the tray's
-#     edge (Z 6) to the top's (Z 180), three pieces each, printed outer face down. They slide over the tray rim and the
+#     edge (Z 6) to the top's (Z 180), three pieces each on the A1 mini and two on the P3C, printed outer face down. They slide over the tray rim and the
 #     top rim (as v1) and screw into heat-set inserts in both rims (floor_v2.SCREWS).
-#   - the end walls hang from the top, split at the top's seam along X (Y 40), and print with it upside down. The I/O
+#   - the end walls hang from the top, split where it has a seam along X (Y 40 on the A1 mini), and print with it
+#     upside down. The I/O
 #     end's PSU window is then open at the free end, so nothing bridges it; the PSU's rear screws go through the I/O
 #     end, the end fan's through the other.
 #   - the top: v1's clamps over the board's top edge and its filler in the I/O bracket slot, the top rim, six pieces
-#     joined by v1's dovetails (the plate thickened around each joint)
+#     (two on the P3C) joined by v1's dovetails (the plate thickened around each joint)
 #
 # Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes print/walls_v2_*.FCStd and
 # print/top_v2_*.FCStd.
@@ -31,14 +33,8 @@ P, SCREWS, box, cyl = F.P, F.SCREWS, F.box, F.cyl
 
 W = dict(
     top_rim=(7.0, 10.0),
-    # side wall seams: clear of the fans' screws and the screws into the rims
-    py_seams=(135.0, 275.0), ny_seams=(160.0, 290.0),
-    # top: seams across X staggered from the floor's (150, 285), along X at Y 40 (clear of the board clamps, Y -5..5);
-    # the end walls split there too
-    top_x=(140.0, 280.0), top_y=40.0, band_z=174.0, seam_gap=0.2,
+    band_z=174.0, seam_gap=0.2,
     dovetail_clr=0.15,                  # tapered like the floor's (floor_v2.SPLIT), narrow end up
-    top_x_joints=((-80.0, -45.0), (60.0, 85.0)),        # per row: Y of the joints across the X seams
-    top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
     clamps=((33.0, 38.5, 125.0), (207.5, 223.5, 147.0)),   # v1: X range and the edge height under each clamp
     # the honeycomb band: above the screws into the tray rim (Z 11) so its lower edge runs straight, up to the fans'
     # openings' top (Z 122.5); only the fans' upper screws (Z 117) stand in it, on small solid pads. It leaves the
@@ -47,6 +43,25 @@ W = dict(
     cell=10.0, rib=1.8,
     keep_screw=4.5, keep_seam=3.0, keep_open=5.0,       # solid round screws, along seams, round openings
 )
+
+
+# seams per printer (floor_v2.PROFILES names the printers and where each one's parts go). Side wall seams keep clear of
+# the fans' screws and the screws into the rims; the top's seams across X are staggered from the floor's, and a seam
+# along X keeps clear of the board clamps (Y -5..5). The end walls split where the top does.
+PROFILES = {
+    "a1mini": dict(
+        py_seams=(135.0, 275.0), ny_seams=(160.0, 290.0),
+        top_x=(140.0, 280.0), top_y=40.0,                   # floor: 150, 285 and Y -3.7
+        top_x_joints=((-80.0, -45.0), (60.0, 85.0)),        # per row: Y of the joints across the X seams
+        top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
+    ),
+    "p3c": dict(
+        py_seams=(210.0,), ny_seams=(225.0,),               # screws at 170 and 250 (+Y), 200 and 250 (-Y)
+        top_x=(180.0,), top_y=None,                         # floor: 200; the whole width fits, end walls in one piece
+        top_x_joints=((-80.0, -40.0, 40.0, 80.0),),
+        top_y_joints=(),
+    ),
+}
 
 
 def band_holes(u0, u1, circles, rects, place, normal):
@@ -75,12 +90,13 @@ def band_holes(u0, u1, circles, rects, place, normal):
     return holes
 
 
-def build():
+def build(profile="a1mini"):
     w, th, g = P["wall"], P["tray_h"], P["rim_gap"]
     (ix0, ix1), (iy0, iy1), iz1 = P["ix"], P["iy"], P["iz1"]
     px0, px1, py0, py1, pz0, pz1 = P["psu"]
     m3, ins_d, ins_l = P["m3_clear"], P["insert_d"], P["insert_l"]
     big = 2000.0
+    Q = PROFILES[profile]
     sg = W["seam_gap"] / 2
     ks, kseam, ko, me = W["keep_screw"], W["keep_seam"], W["keep_open"], W["band_end"]
 
@@ -100,7 +116,8 @@ def build():
     fxc = sum(P["intake_fan_x"]) / 2
     fzc, eyc = P["fan_zc"], P["end_fan_yc"]
     zb, zt = SCREWS["z_bot"], SCREWS["z_top"]
-    ty = W["top_y"]
+    ty = Q["top_y"]
+    end_seam = [(ty - kseam, ty + kseam, -big, big)] if ty is not None else []
     sy0, sy1 = -1.0 - P["io_slot_clr"], 26.5 + P["io_slot_clr"]
     psu_screws = [(y, z) for y in (py0 + 6.0, py1 - 6.0) for z in (pz0 + 6.0, pz1 - 6.0)]
 
@@ -131,16 +148,16 @@ def build():
     seams_x = lambda xs_: [(x - kseam, x + kseam, -big, big) for x in xs_]
     parts["py"] = parts["py"].cut(band_holes(
         *u_side, [(fxc + dx, fzc + dz, ks) for dx in (-s, s) for dz in (-s, s)] + [(x, zb, ks) for x in SCREWS["py_bot"]],
-        seams_x(W["py_seams"]), lambda u, v: V(u, iy1 + w + 1, v), V(0, -1, 0)))
+        seams_x(Q["py_seams"]), lambda u, v: V(u, iy1 + w + 1, v), V(0, -1, 0)))
     parts["ny"] = parts["ny"].cut(band_holes(
         *u_side, [(x, zb, ks) for x in SCREWS["ny_bot"]],
-        seams_x(W["ny_seams"]), lambda u, v: V(u, iy0 - w - 1, v), V(0, 1, 0)))
+        seams_x(Q["ny_seams"]), lambda u, v: V(u, iy0 - w - 1, v), V(0, 1, 0)))
     parts["end_fan"] = parts["end_fan"].cut(band_holes(
         *u_end, [(eyc + dy, fzc + dz, ks) for dy in (-s, s) for dz in (-s, s)] + [(y, zb, ks) for y in SCREWS["end_bot"]],
-        [(ty - kseam, ty + kseam, -big, big)], lambda u, v: V(ix1 + w + 1, u, v), V(-1, 0, 0)))
+        end_seam, lambda u, v: V(ix1 + w + 1, u, v), V(-1, 0, 0)))
     parts["end_io"] = parts["end_io"].cut(band_holes(
         *u_end, [(y, z, ks) for y, z in psu_screws] + [(y, zb, ks) for y in SCREWS["io_bot"]],
-        [(ty - kseam, ty + kseam, -big, big), (sy0 - ko, sy1 + ko, -big, big),
+        end_seam + [(sy0 - ko, sy1 + ko, -big, big),
          (win[0] - ko, win[1] + ko, -big, win[3] + ko)],
         lambda u, v: V(ix0 - w - 1, u, v), V(1, 0, 0)))
 
@@ -162,59 +179,64 @@ def build():
         top = top.cut([cyl((x, y_in, zt), ins_d, ins_l, (0, -side, 0)) for x in topx])
     top = top.cut([cyl((ix1 + 0.01, y, zt), ins_d, ins_l, (-1, 0, 0)) for y in SCREWS["end_top"]] +
                   [cyl((ix0 - 0.01, y, zt), ins_d, ins_l, (1, 0, 0)) for y in SCREWS["io_top"]])
-    # the end walls hang from the top (split with it at Y 40 by split_top)
+    # the end walls hang from the top (split with it by split_top where the top has a seam along X)
     parts["top"] = top.fuse([parts["end_io"], parts["end_fan"]])
 
     # ---- split ----
     out = {}
-    for key, seams in (("py", W["py_seams"]), ("ny", W["ny_seams"])):
+    for key, seams in (("py", Q["py_seams"]), ("ny", Q["ny_seams"])):
         xs = (-big,) + seams + (big,)
-        for i in range(3):
-            x0 = xs[i] + (sg if i else 0.0); x1 = xs[i + 1] - (sg if i < 2 else 0.0)
+        n = len(xs) - 1
+        for i in range(n):
+            x0 = xs[i] + (sg if i else 0.0); x1 = xs[i + 1] - (sg if i < n - 1 else 0.0)
             out[f"walls_v2_{key}_{i + 1}"] = parts[key].common(box(x0, -big, -big, x1, big, big)).removeSplitter()
-    out.update(split_top(parts["top"]))
+    out.update(split_top(parts["top"], Q))
     return out
 
 
-def split_top(top):
-    """Six pieces joined by v1's dovetails (tongues +X across the X seams, -Y across the Y seam), the plate thickened
-    down to band_z round each joint: the floor_v2 split, upside down."""
+def split_top(top, Q):
+    """Pieces joined by v1's dovetails (tongues +X across the X seams, -Y across a Y seam), the plate thickened down to
+    band_z round each joint: the floor_v2 split, upside down."""
     w, big = P["wall"], 2000.0
     sg, bz, dc = W["seam_gap"] / 2, W["band_z"], W["dovetail_clr"]
     iz1 = P["iz1"]
-    xs = (-big,) + W["top_x"] + (big,)
-    ys = (-big, W["top_y"], big)
+    xs = (-big,) + Q["top_x"] + (big,)
+    ys = (-big, Q["top_y"], big) if Q["top_y"] is not None else (-big, big)
+    ncol, nrow = len(xs) - 1, len(ys) - 1
     pieces = {}
-    for r in range(2):
-        for c in range(3):
-            x0 = xs[c] + (sg if c else 0.0); x1 = xs[c + 1] - (sg if c < 2 else 0.0)
-            y0 = ys[r] + (sg if r else 0.0); y1 = ys[r + 1] - (sg if r < 1 else 0.0)
+    for r in range(nrow):
+        for c in range(ncol):
+            x0 = xs[c] + (sg if c else 0.0); x1 = xs[c + 1] - (sg if c < ncol - 1 else 0.0)
+            y0 = ys[r] + (sg if r else 0.0); y1 = ys[r + 1] - (sg if r < nrow - 1 else 0.0)
             pieces[(r, c)] = top.common(box(x0, y0, -big, x1, y1, big))
     h = iz1 + w - bz
-    for c, sx in enumerate(W["top_x"]):
-        for r in range(2):
+    for c, sx in enumerate(Q["top_x"]):
+        for r in range(nrow):
             L, R = pieces[(r, c)], pieces[(r, c + 1)]
-            for yc in W["top_x_joints"][r]:
+            for yc in Q["top_x_joints"][r]:
                 L = L.fuse([box(sx - 20.0, yc - 12.0, bz, sx - sg, yc + 12.0, iz1 + 0.01), F._dovetail((sx, yc), 0, bz, h)])
                 R = R.fuse(box(sx + sg, yc - 12.0, bz, sx + 16.0, yc + 12.0, iz1 + 0.01)).cut(
                     F._dovetail((sx, yc), 0, bz, h, dc, 1.0))
             pieces[(r, c)], pieces[(r, c + 1)] = L, R
-    sy = W["top_y"]
-    for c in range(3):
-        U, D = pieces[(1, c)], pieces[(0, c)]
-        for xc in W["top_y_joints"][c]:
-            U = U.fuse([box(xc - 12.0, sy + sg, bz, xc + 12.0, sy + 4.0, iz1 + 0.01), F._dovetail((xc, sy), -90, bz, h)])
-            D = D.fuse(box(xc - 12.0, sy - 16.0, bz, xc + 12.0, sy - sg, iz1 + 0.01)).cut(
-                F._dovetail((xc, sy), -90, bz, h, dc, 1.0))
-        pieces[(1, c)], pieces[(0, c)] = U, D
-    return {f"top_v2_{r * 3 + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
+    if Q["top_y"] is not None:
+        sy = Q["top_y"]
+        for c in range(ncol):
+            U, D = pieces[(1, c)], pieces[(0, c)]
+            for xc in Q["top_y_joints"][c]:
+                U = U.fuse([box(xc - 12.0, sy + sg, bz, xc + 12.0, sy + 4.0, iz1 + 0.01), F._dovetail((xc, sy), -90, bz, h)])
+                D = D.fuse(box(xc - 12.0, sy - 16.0, bz, xc + 12.0, sy - sg, iz1 + 0.01)).cut(
+                    F._dovetail((xc, sy), -90, bz, h, dc, 1.0))
+            pieces[(1, c)], pieces[(0, c)] = U, D
+    return {f"top_v2_{r * ncol + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
 
 
-def write(out_dir=os.path.join(HERE, "print")):
-    for name, sh in build().items():
-        ducts_v2._save(out_dir, name, sh)
-        d = sorted((sh.BoundBox.XLength, sh.BoundBox.YLength, sh.BoundBox.ZLength))
-        print(name, "fits 180" if d[1] <= 180.0 and d[2] <= 180.0 else "TOO BIG", [round(v, 1) for v in d])
+def write(profiles=tuple(PROFILES)):
+    for prof in profiles:
+        out = os.path.join(HERE, F.PROFILES[prof]["out"])
+        os.makedirs(out, exist_ok=True)
+        for name, sh in build(prof).items():
+            ducts_v2._save(out, name, sh)
+            F.report(prof, name, sh)
 
 
 if __name__ == "__main__":
