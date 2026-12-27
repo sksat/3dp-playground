@@ -7,7 +7,7 @@
 //       pan = 0° で 81.8mm x 74.2mm x 90.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
 //       外へ逃げるので広い（pan = -45° で 144.9mm x 105.1mm x 168.1mm）
 //       tilt は部屋の角の天井近くに付けて部屋全体を見る想定で 45°（Valve/HTC の推奨は下向き 30〜45°）
-// 使用ネジ: 1/4"-20 六角ボルト 3/8"（9.5mm）x1
+// 使用ネジ: 1/4"-20 カメラ用ネジ（頭が丸く低いもの、マイナス溝か六角穴）x1。頭の寸法と長さは仮（head_d 等）
 // 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側。付属のビス 4.3x16mm で留める）
 // 依存: steamvr_base_station.scad, hikari_pbst2.scad
 //       フィットチェック用モデル: vendor/IndexHardware（tools/setup_vendor.sh）
@@ -31,9 +31,14 @@
 //
 // 取り付け: 1. 台の止め具の穴から壁に位置を写す（台を壁に当てて穴に鉛筆を通す）
 //   2. 止め具の中心を印に合わせ、石膏クギで壁に留める 3. 台を被せ、前からビスで止め具に留めてキャップを付ける
-//   4. ベースステーションを載せて下からボルトで留める
+//   4. ベースステーションを載せて、下からネジで留める。ネジの軸は斜め下の壁のほうへ向くので、
+//      コインか短いドライバー（全長 80mm 程度まで。tilt 45°、pan 45° で約 100mm 先が壁）で回す。
+//      先に本体を台に留めてから壁に掛ける順は、右の止め具のビスを締めるドライバーの軸（80mm 超）が
+//      本体の上の角に当たるので向かない
 //
-// ボルト長の計算: bs2_desk_stand.scad と同じ（棚板 8mm、頭ポケット 4.5mm → 3/8" でねじ込み約 5.3mm）
+// ネジ長の計算: 頭の凹みの深さをネジ長から決め、ねじ込み量を engage_target（5.5mm）にする。
+//   本体は止めで囲まれていて回せないので、ネジは下から回す（六角ボルトを六角の凹みに入れる机置き用の
+//   方式は使えない）。ドライバーはネジの軸に沿って下から入れる
 //
 // 造形: 壁に当たる面を下にして置く（rotate([-90,0,0]) 済みの出力は print_orientation = true）。
 //   棚板は水平から 90° - tilt の傾きで立ち上がるので、tilt ≤ 45° なら棚板の下面にサポートは要らない。
@@ -88,11 +93,14 @@ side_t = 5;                // 側板の厚さ
 below_h = 40;              // 壁板の、棚の上面の延長線より下の高さ
 above_h = 30;              // 壁板の、棚の上面の延長線より上の高さ
 bolt_clearance = 0.5;      // ボルト穴のクリアランス
-head_af = 11.11;           // ボルト頭の対辺（1/4" 六角: 7/16"）
-head_pocket_h = 4.5;       // ボルト頭ポケット深さ（頭高 4.37mm + 余裕）
-head_tolerance = 0.4;      // ボルト頭ポケットのクリアランス（対辺に加算）
-head_h = 4.37;             // ボルト頭の高さ（1/4" 六角ボルト、フィットチェック用）
-bolt_len = 9.525;          // ボルト長（3/8"、頭の下から）
+// ネジ: 1/4"-20 のカメラ用ネジ（頭が丸く低い、マイナス溝か六角穴）。頭は丸い凹みに入り、下から回す。
+// 以下の頭と長さは仮の値（買ったネジを測って入れる）
+head_d = 12.5;             // ネジ頭の直径（仮）
+head_h = 3.0;              // ネジ頭の高さ（仮）
+bolt_len = 9.525;          // ネジ長（頭の下から。仮に 3/8"）
+head_clearance = 0.6;      // 頭の凹みの直径のクリアランス
+engage_target = 5.5;       // インサートへのねじ込み量の目標（インサート長 7.62mm より短く）
+min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最小
 
 /* [止め具] */
 anchor_x = 22;             // 止め具の中心から壁板の左右中央まで
@@ -157,7 +165,15 @@ wall_x1 = wall_cx + wall_w / 2;
 wall_bottom_z = min(side_wall_top) - below_h;
 wall_top_z = max(side_wall_top) + above_h;
 
-head_pocket_d = (head_af + head_tolerance) / cos(30);
+head_pocket_d = head_d + head_clearance;
+// 頭の座面から棚の上面までの厚さ（seat）は、ねじ込み量 = bolt_len - seat - 底面パッドの段差 が目標になるようにし、
+// 頭が棚の下面から出ない範囲（shelf_t - head_h - 0.2）に収める
+bolt_seat = min(shelf_t - head_h - 0.2, bolt_len - bs2_bottom_mount_recess() - engage_target);
+head_pocket_h = shelf_t - bolt_seat;
+bolt_engage = bolt_len - bolt_seat - bs2_bottom_mount_recess();
+echo(bolt_seat = bolt_seat, head_pocket_h = head_pocket_h, bolt_engage = bolt_engage);
+assert(bolt_seat >= min_seat, "ネジが短すぎる: 頭の座面の下の棚板が薄くなる");
+assert(bolt_engage >= 4 && bolt_engage < bs2_insert_len() - 0.5, "ねじ込み量が範囲外（ネジ長を見直す）");
 
 // 止め具の位置 [x, z]（壁の表面上）
 anchors = [for (sx = [-1, 1]) [wall_cx + sx * anchor_x, wall_top_z - anchor_from_top]];
@@ -261,7 +277,7 @@ module wall_mount() {
             translate([0, 0, -shelf_t - 0.1])
                 cylinder(d = bs2_screw_d() + bolt_clearance, h = shelf_t + 0.2, $fn = 32);
             translate([0, 0, -shelf_t - 0.1])
-                cylinder(d = head_pocket_d, h = head_pocket_h + 0.1, $fn = 6);
+                cylinder(d = head_pocket_d, h = head_pocket_h + 0.1, $fn = 48);
         }
         // 止め具: 裏面からポケット、手前にビスの通し穴
         at_anchors() {
@@ -288,12 +304,12 @@ module wall_anchors(screw_out = 0) {
     }
 }
 
-// フィットチェック用 1/4"-20 六角ボルト（ベースステーション座標）。頭がポケットの奥に当たった位置
+// フィットチェック用 1/4"-20 カメラ用ネジ（ベースステーション座標）。頭が凹みの奥に当たった位置
 module mount_bolt() {
     head_top = -shelf_t + head_pocket_h;  // 頭の座面
     color("silver") {
         translate([0, 0, head_top - head_h])
-            cylinder(d = head_af / cos(30), h = head_h, $fn = 6);
+            cylinder(d = head_d, h = head_h, $fn = 48);
         translate([0, 0, head_top])
             cylinder(d = bs2_screw_d(), h = bolt_len, $fn = 24);
     }
