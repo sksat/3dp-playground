@@ -156,10 +156,35 @@ module pbst2_screw_hole(board_t, z0 = 12, d = 5) {
         cylinder(d = d, h = board_t + 0.2, $fn = 24);
 }
 
-// ツメの位置に子要素を配置: 2 つのツメ（+X と -Y の辺の中央、壁の表面）に、+X がツメの出る向きになるよう回して置く
+// ツメでつないだブロック同士の中心間隔（側面どうしが接する）
+function pbst2_join_pitch() = _size[0];
+
+// ツメの位置に子要素を配置: 2 つのツメ（+X と -Y の辺の中央、壁の表面）に、+X がブロックの外向きになるよう回して置く
 module pbst2_at_tabs() {
     for (r = [0, -90])
         rotate([0, 0, r]) translate([_size[0] / 2, 0, 0]) children();
+}
+
+// 切り欠きの位置に子要素を配置: 2 つの切り欠き（-X と +Y の辺の中央、壁の表面）に、+X がブロックの外向きになるよう回して置く
+module pbst2_at_notches() {
+    for (r = [180, 90])
+        rotate([0, 0, r]) translate([_size[0] / 2, 0, 0]) children();
+}
+
+// ブロックの切り欠きに差し込む T 字のツメ（ブロック同士をつなぐツメと同じ形を clearance だけ細くしたもの）
+//   原点 = ツメを付ける部品の面の、ツメの中心線と壁の表面の交点。部品は X > 0 にあり、ツメは -X へ出る。
+//   pbst2_at_notches() の位置に置くと、ブロックの切り欠きに入る向きになる。
+//   切り欠きは壁側（下）にだけ開くので、ツメの付いた部品を先に壁に当て、ブロックを上からかぶせて嵌める
+//   clearance: 片側のすき間（幅・出っ張り・高さを細くする）
+module pbst2_tab(clearance = 0.1) {
+    p = _tab[1] - clearance;
+    h = _tab[2] - clearance;
+    mirror([1, 0, 0]) {
+        translate([-0.1, -(_tab_neck_w / 2 - clearance), 0])
+            cube([p + 0.1, _tab_neck_w - clearance * 2, h]);
+        translate([p - _tab_head_t, -(_tab[0] / 2 - clearance), 0])
+            cube([_tab_head_t, _tab[0] - clearance * 2, h]);
+    }
 }
 
 // ツメが嵌る T 字の受け（隣のブロックの切り欠きと同じ役目）の切り抜き
