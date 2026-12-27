@@ -7,7 +7,7 @@
 //       pan = 0° で 81.8mm x 74.2mm x 90.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
 //       外へ逃げるので広い（pan = -45° で 144.9mm x 105.1mm x 168.1mm）
 //       tilt は部屋の角の天井近くに付けて部屋全体を見る想定で 45°（Valve/HTC の推奨は下向き 30〜45°）
-// 使用ネジ: 1/4"-20 カメラ用ネジ（頭が丸く低いもの、マイナス溝か六角穴）x1。頭の寸法と長さは仮（head_d 等）
+// 使用ネジ: 1/4"-20 カメラ用ネジ（頭 φ12 x 3.5、頭の下 10.5、ネジ部 5、マイナス溝）x1。寸法は販売ページの図から
 // 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側。付属のビス 4.3x16mm で留める）
 // 依存: steamvr_base_station.scad, hikari_pbst2.scad
 //       フィットチェック用モデル: vendor/IndexHardware（tools/setup_vendor.sh）
@@ -36,7 +36,8 @@
 //      先に本体を台に留めてから壁に掛ける順は、右の止め具のビスを締めるドライバーの軸（80mm 超）が
 //      本体の上の角に当たるので向かない
 //
-// ネジ長の計算: 頭の凹みの深さをネジ長から決め、ねじ込み量を engage_target（5.5mm）にする。
+// ネジ長の計算: 頭の凹みの深さをネジ長から決め、ねじ込み量を engage_target（5.5mm）にする。ネジ部が先端の
+//   5mm だけのネジでは 4.8mm（軸をインサートに入れない）で、頭は棚の下面から 0.45mm 出る。
 //   本体は止めで囲まれていて回せないので、ネジは下から回す（六角ボルトを六角の凹みに入れる机置き用の
 //   方式は使えない）。ドライバーはネジの軸に沿って下から入れる
 //
@@ -94,10 +95,12 @@ below_h = 40;              // 壁板の、棚の上面の延長線より下の�
 above_h = 30;              // 壁板の、棚の上面の延長線より上の高さ
 bolt_clearance = 0.5;      // ボルト穴のクリアランス
 // ネジ: 1/4"-20 のカメラ用ネジ（頭が丸く低い、マイナス溝か六角穴）。頭は丸い凹みに入り、下から回す。
-// 以下の頭と長さは仮の値（買ったネジを測って入れる）
-head_d = 12.5;             // ネジ頭の直径（仮）
-head_h = 3.0;              // ネジ頭の高さ（仮）
-bolt_len = 9.525;          // ネジ長（頭の下から。仮に 3/8"）
+// 既定値はサムコスのカメラ固定ネジ（ステンレス、ギザギザの丸頭にマイナス溝）の販売ページの図から:
+// 全長 14、頭 φ12、ネジのない軸 5.5、先端のネジ部 5（図の単位は cm と書いてあるが mm の誤記）。現物で要確認
+head_d = 12;               // ネジ頭の直径
+head_h = 3.5;              // ネジ頭の高さ（14 - 5.5 - 5）
+bolt_len = 10.5;           // ネジ長（頭の下から）
+thread_len = 5;            // 先端のネジが切ってある長さ（全長にネジがあれば bolt_len と同じにする）
 head_clearance = 0.6;      // 頭の凹みの直径のクリアランス
 engage_target = 5.5;       // インサートへのねじ込み量の目標（インサート長 7.62mm より短く）
 min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最小
@@ -166,13 +169,17 @@ wall_bottom_z = min(side_wall_top) - below_h;
 wall_top_z = max(side_wall_top) + above_h;
 
 head_pocket_d = head_d + head_clearance;
-// 頭の座面から棚の上面までの厚さ（seat）は、ねじ込み量 = bolt_len - seat - 底面パッドの段差 が目標になるようにし、
-// 頭が棚の下面から出ない範囲（shelf_t - head_h - 0.2）に収める
-bolt_seat = min(shelf_t - head_h - 0.2, bolt_len - bs2_bottom_mount_recess() - engage_target);
+// 頭の座面から棚の上面までの厚さ（seat）は、ねじ込み量 = bolt_len - seat - 底面パッドの段差 が目標になるように決める。
+// ネジ部が先端だけのネジは、ネジのない軸の太さがわからないので、軸がインサートに入らないよう
+// ねじ込み量をネジ部より 0.2mm 短くする。頭は棚の下面から少し出てもよい（head_protrude）
+engage_eff = min(engage_target, thread_len - 0.2);
+bolt_seat = bolt_len - bs2_bottom_mount_recess() - engage_eff;
 head_pocket_h = shelf_t - bolt_seat;
-bolt_engage = bolt_len - bolt_seat - bs2_bottom_mount_recess();
-echo(bolt_seat = bolt_seat, head_pocket_h = head_pocket_h, bolt_engage = bolt_engage);
+bolt_engage = engage_eff;
+head_protrude = max(0, head_h - head_pocket_h);
+echo(bolt_seat = bolt_seat, head_pocket_h = head_pocket_h, bolt_engage = bolt_engage, head_protrude = head_protrude);
 assert(bolt_seat >= min_seat, "ネジが短すぎる: 頭の座面の下の棚板が薄くなる");
+assert(head_pocket_h >= 0, "ネジが長すぎる: 棚板より厚い座面が要る");
 assert(bolt_engage >= 4 && bolt_engage < bs2_insert_len() - 0.5, "ねじ込み量が範囲外（ネジ長を見直す）");
 
 // 止め具の位置 [x, z]（壁の表面上）
@@ -311,7 +318,9 @@ module mount_bolt() {
         translate([0, 0, head_top - head_h])
             cylinder(d = head_d, h = head_h, $fn = 48);
         translate([0, 0, head_top])
-            cylinder(d = bs2_screw_d(), h = bolt_len, $fn = 24);
+            cylinder(d = 5, h = bolt_len - thread_len, $fn = 24);  // ネジのない軸（太さは仮）
+        translate([0, 0, head_top + bolt_len - thread_len])
+            cylinder(d = bs2_screw_d(), h = thread_len, $fn = 24);
     }
 }
 
