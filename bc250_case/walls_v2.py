@@ -35,7 +35,8 @@ W = dict(
     py_seams=(135.0, 275.0), ny_seams=(160.0, 290.0),
     # top: seams across X staggered from the floor's (150, 285), along X at Y 40 (clear of the board clamps, Y -5..5);
     # the end walls split there too
-    top_x=(140.0, 280.0), top_y=40.0, band_z=174.0, dovetail_clr=0.15, seam_gap=0.2,
+    top_x=(140.0, 280.0), top_y=40.0, band_z=174.0, seam_gap=0.2,
+    dovetail_clr=0.15,                  # tapered like the floor's (floor_v2.SPLIT), narrow end down
     top_x_joints=((-80.0, -45.0), (60.0, 85.0)),        # per row: Y of the joints across the X seams
     top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
     clamps=((33.0, 38.5, 125.0), (207.5, 223.5, 147.0)),   # v1: X range and the edge height under each clamp
@@ -194,17 +195,17 @@ def split_top(top):
         for r in range(2):
             L, R = pieces[(r, c)], pieces[(r, c + 1)]
             for yc in W["top_x_joints"][r]:
-                L = L.fuse([box(sx - 20.0, yc - 12.0, bz, sx - sg, yc + 12.0, iz1 + 0.01), F._placed(F._tongue, (sx, yc), 0, bz, h)])
+                L = L.fuse([box(sx - 20.0, yc - 12.0, bz, sx - sg, yc + 12.0, iz1 + 0.01), F._dovetail((sx, yc), 0, bz, h)])
                 R = R.fuse(box(sx + sg, yc - 12.0, bz, sx + 16.0, yc + 12.0, iz1 + 0.01)).cut(
-                    F._placed(lambda: F._tongue(dc), (sx, yc), 0, bz - 1, h + 2))
+                    F._dovetail((sx, yc), 0, bz, h, dc, 1.0))
             pieces[(r, c)], pieces[(r, c + 1)] = L, R
     sy = W["top_y"]
     for c in range(3):
         U, D = pieces[(1, c)], pieces[(0, c)]
         for xc in W["top_y_joints"][c]:
-            U = U.fuse([box(xc - 12.0, sy + sg, bz, xc + 12.0, sy + 4.0, iz1 + 0.01), F._placed(F._tongue, (xc, sy), -90, bz, h)])
+            U = U.fuse([box(xc - 12.0, sy + sg, bz, xc + 12.0, sy + 4.0, iz1 + 0.01), F._dovetail((xc, sy), -90, bz, h)])
             D = D.fuse(box(xc - 12.0, sy - 16.0, bz, xc + 12.0, sy - sg, iz1 + 0.01)).cut(
-                F._placed(lambda: F._tongue(dc), (xc, sy), -90, bz - 1, h + 2))
+                F._dovetail((xc, sy), -90, bz, h, dc, 1.0))
         pieces[(1, c)], pieces[(0, c)] = U, D
     return {f"top_v2_{r * 3 + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
 

@@ -161,7 +161,11 @@ def tray(ducts=None):
 # pulls the seam shut (as v1); the Y seam has no room for ears (the PSU and the bracket at the I/O end, the end fan at
 # the other), the end walls bridge it.
 SPLIT = dict(
-    x=(150.0, 285.0), y=-3.7, seam_gap=0.2, band_z=2.4, dovetail_clr=0.15,
+    x=(150.0, 285.0), y=-3.7, seam_gap=0.2, band_z=2.4,
+    # the dovetails taper 2 deg a flank, narrow end down, so the socket's piece is lowered onto the tongue from wide to
+    # narrow and, seated, cannot rise off it: straight ones (v1) left the seam free to shift up and down until screwed.
+    # The clearance is v1's tested 0.15 (0.085 mm square to the flanks), the same all the way down
+    dovetail_clr=0.15, taper_deg=2.0,
     # joint centres along each seam: per X seam, Y positions for the -Y row and the +Y row; per column, X positions
     x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (45.0, 80.0))},
     y_joints=((55.0, 100.0), (185.0, 250.0), (300.0, 350.0)),   # 12 mm thickened round each: clear of the X seams
@@ -175,10 +179,19 @@ def _tongue(grow=0.0):
     return Part.Face(Part.makePolygon(pts + [pts[0]]))
 
 
-def _placed(face_fn, origin, angle, z0, h):
-    sh = face_fn().extrude(V(0, 0, h))
+def _dovetail(origin, angle, z0, h, clr=0.0, ext=0.0):
+    """A tapered dovetail from z0 to z0 + h: at the top it is _tongue(clr), and every flank leans in by taper_deg
+    going down. ext lengthens it at both ends along the same flanks (for the socket's cut)."""
+    import math
+    k = math.tan(math.radians(SPLIT["taper_deg"]))
+    wires = []
+    for z in (z0 - ext, z0 + h + ext):
+        wr = _tongue(clr + (z - (z0 + h)) * k).OuterWire.copy()
+        wr.translate(V(0, 0, z))
+        wires.append(wr)
+    sh = Part.makeLoft(wires, True, True)
     sh.rotate(V(0, 0, 0), V(0, 0, 1), angle)
-    sh.translate(V(origin[0], origin[1], z0))
+    sh.translate(V(origin[0], origin[1], 0))
     return sh
 
 
@@ -202,9 +215,9 @@ def split(floor):
         for r in range(2):
             L, R = pieces[(r, c)], pieces[(r, c + 1)]
             for yc in S["x_joints"][sx][r]:
-                L = L.fuse([box(sx - 20.0, yc - 12.0, -w, sx - sg, yc + 12.0, bz), _placed(_tongue, (sx, yc), 0, -w, bz + w)])
+                L = L.fuse([box(sx - 20.0, yc - 12.0, -w, sx - sg, yc + 12.0, bz), _dovetail((sx, yc), 0, -w, bz + w)])
                 R = R.fuse(box(sx + sg, yc - 12.0, -w, sx + 16.0, yc + 12.0, bz)).cut(
-                    _placed(lambda: _tongue(dc), (sx, yc), 0, -w - 1, bz + w + 2))
+                    _dovetail((sx, yc), 0, -w, bz + w, dc, 1.0))
             # ears on the wall's inside face with an M3 x 16 across the seam (teardrop top: no bridge), nut on the right
             y_wall, side = (iy0, -1) if r == 0 else (iy1, 1)
             yb, zb = y_wall - side * 6.0, 11.0
@@ -223,9 +236,9 @@ def split(floor):
     for c in range(3):
         U, D = pieces[(1, c)], pieces[(0, c)]
         for xc in S["y_joints"][c]:
-            U = U.fuse([box(xc - 12.0, sy + sg, -w, xc + 12.0, sy + 4.0, bz), _placed(_tongue, (xc, sy), -90, -w, bz + w)])
+            U = U.fuse([box(xc - 12.0, sy + sg, -w, xc + 12.0, sy + 4.0, bz), _dovetail((xc, sy), -90, -w, bz + w)])
             D = D.fuse(box(xc - 12.0, sy - 16.0, -w, xc + 12.0, sy - sg, bz)).cut(
-                _placed(lambda: _tongue(dc), (xc, sy), -90, -w - 1, bz + w + 2))
+                _dovetail((xc, sy), -90, -w, bz + w, dc, 1.0))
         pieces[(1, c)], pieces[(0, c)] = U, D
     return {f"floor_v2_{r * 3 + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
 
