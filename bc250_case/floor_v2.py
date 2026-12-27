@@ -162,9 +162,11 @@ def tray(ducts=None):
 # the other), the end walls bridge it.
 SPLIT = dict(
     x=(150.0, 285.0), y=-3.7, seam_gap=0.2, band_z=2.4,
-    # the dovetails taper 2 deg a flank, narrow end down, so the socket's piece is lowered onto the tongue from wide to
-    # narrow and, seated, cannot rise off it: straight ones (v1) left the seam free to shift up and down until screwed.
-    # The clearance is v1's tested 0.15 (0.085 mm square to the flanks), the same all the way down
+    # the dovetails taper 2 deg a flank, narrow end up: the socket's piece is lowered over the tongue, wide end first,
+    # and seated, the tongue's piece cannot rise out of it. Straight ones (v1) left the seam free to shift up and down
+    # until screwed; narrow end down (tried first, test print 2026-12-27) was better but left the tongue's piece the
+    # free one, the wrong way round. The clearance is v1's tested 0.15 (0.084 mm square to the flanks), the same all
+    # the way up
     dovetail_clr=0.15, taper_deg=2.0,
     # joint centres along each seam: per X seam, Y positions for the -Y row and the +Y row; per column, X positions
     x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (45.0, 80.0))},
@@ -180,13 +182,13 @@ def _tongue(grow=0.0):
 
 
 def _dovetail(origin, angle, z0, h, clr=0.0, ext=0.0):
-    """A tapered dovetail from z0 to z0 + h: at the top it is _tongue(clr), and every flank leans in by taper_deg
-    going down. ext lengthens it at both ends along the same flanks (for the socket's cut)."""
+    """A tapered dovetail from z0 to z0 + h: at the bottom it is _tongue(clr), and every flank leans in by taper_deg
+    going up. ext lengthens it at both ends along the same flanks (for the socket's cut)."""
     import math
     k = math.tan(math.radians(SPLIT["taper_deg"]))
     wires = []
     for z in (z0 - ext, z0 + h + ext):
-        wr = _tongue(clr + (z - (z0 + h)) * k).OuterWire.copy()
+        wr = _tongue(clr - (z - z0) * k).OuterWire.copy()
         wr.translate(V(0, 0, z))
         wires.append(wr)
     sh = Part.makeLoft(wires, True, True)

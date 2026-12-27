@@ -36,7 +36,7 @@ W = dict(
     # top: seams across X staggered from the floor's (150, 285), along X at Y 40 (clear of the board clamps, Y -5..5);
     # the end walls split there too
     top_x=(140.0, 280.0), top_y=40.0, band_z=174.0, seam_gap=0.2,
-    dovetail_clr=0.15,                  # tapered like the floor's (floor_v2.SPLIT), narrow end down
+    dovetail_clr=0.15,                  # tapered like the floor's (floor_v2.SPLIT), narrow end up
     top_x_joints=((-80.0, -45.0), (60.0, 85.0)),        # per row: Y of the joints across the X seams
     top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
     clamps=((33.0, 38.5, 125.0), (207.5, 223.5, 147.0)),   # v1: X range and the edge height under each clamp
