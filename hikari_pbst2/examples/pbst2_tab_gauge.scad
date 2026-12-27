@@ -11,13 +11,17 @@
 //   W の列（溝の奥行きは十分）で当たる最小の幅がツメの先端の幅、
 //   P の列（溝の幅は十分）で当たる最小の奥行きがツメの出っ張り
 //
+// 造形: 使うときの向きから上下を逆さにする（print_orientation = true）。溝は上に開くので、
+//   ツメが当たる溝の縁に 1 層目の潰れが出ず、天井のブリッジも無い（サポートも要らない）。
+//   数字は使うときの上面（造形ではベッド面）に入れる
+//
 // ビルド（2 色: 本体と数字。tools/slice.sh の COLORS で数字を別のフィラメントにする）:
-//   openscad -D 'part="base"' -o gauge_base.stl pbst2_tab_gauge.scad
-//   openscad -D 'part="label"' -o gauge_label.stl pbst2_tab_gauge.scad
-//   openscad -D 'part="blockers"' -o gauge_blockers.stl pbst2_tab_gauge.scad
+//   openscad -D 'part="base"' -D print_orientation=true -o gauge_base.stl pbst2_tab_gauge.scad
+//   openscad -D 'part="label"' -D print_orientation=true -o gauge_label.stl pbst2_tab_gauge.scad
 
 /* [出力] */
-part = "all";              // [all, base, label, blockers] 出力する部分（blockers は溝の中のサポートブロッカー）
+part = "all";              // [all, base, label] 出力する部分
+print_orientation = false; // 造形の向き（上下逆さ、底面 Z = 0）
 
 /* [段階] */
 widths = [4.6, 4.8, 5.0, 5.2, 5.4];        // W の列: 溝の幅（ツメの先端の幅、推定 4.8）
@@ -70,14 +74,17 @@ module gauge_base(w, d, txt) {
 // =============================================================================
 // 出力
 // =============================================================================
-for (i = [0:len(pieces) - 1])
+// 造形の向き: X 軸まわりに 180° 回し、上面を Z = 0 に
+module orient() {
+    if (print_orientation) translate([0, 0, piece[2]]) rotate([180, 0, 0]) children();
+    else children();
+}
+
+orient() for (i = [0:len(pieces) - 1])
     translate(piece_pos(i)) {
         pc = pieces[i];
         if (part == "all" || part == "base")
             color("royalblue") gauge_base(pc[0], pc[1], pc[2]);
         if (part == "all" || part == "label")
             color("black") label_shape(pc[2], label_depth);
-        if (part == "blockers")
-            // 溝の天井は短いブリッジ（幅 6.5mm 以下）で刷れるので、中にサポートを立てさせない
-            translate([piece[0] / 2 - pc[0] / 2 - 0.5, -1, 0]) cube([pc[0] + 1, pc[1] + 1.5, slot_h + 0.3]);
     }
