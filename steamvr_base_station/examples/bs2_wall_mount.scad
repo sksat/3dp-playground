@@ -3,7 +3,7 @@
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向け、
 // roll だけ左右に傾ける
 //
-// 外形: 91.8mm x 105.1mm x 124.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
+// 外形: 93.8mm x 105.1mm x 124.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
 //       pan = 0° で 81.8mm x 74.2mm x 90.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
 //       外へ逃げるので広い（pan = -45° で 144.9mm x 105.1mm x 168.1mm）
 //       tilt は部屋の角の天井近くに付けて部屋全体を見る想定で 45°（Valve/HTC の推奨は下向き 30〜45°）
@@ -21,9 +21,9 @@
 //   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす。側板の間の棚板の後端は、
 //   真下に垂れたケーブルが通るよう背面より少し前で終える（roll = 0 に合わせてある）
 //
-// 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 12mm）を埋めるポケットを掘る。
+// 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 12mm、2 辺にツメ）を埋めるポケットを掘る。
 //   ポケットの手前は front_t（5mm）で、ビス 16mm のうち 11mm が止め具にかかる。
-//   止め具は手で壁に留めるので、ポケットは片側 pocket_clearance だけ大きくする
+//   止め具は手で壁に留めるので、ポケットは片側 pocket_clearance だけ大きくし、ツメがどの向きでも入る正方形（30.4mm）にする
 //
 // 荷重: ベースステーション本体は約 270g（重心は壁から約 60mm 前）。
 //   モーメントで壁板の上が壁から離れようとし、下が壁に押し付けられるので、止め具は上側に置く。
@@ -46,7 +46,7 @@
 //   棚板の後端の面は印刷時に下を向くので、45° 以内になるよう上端を前に下げてある（shelf_back_bevel）。
 //   残る 45° 超えの面は、前端の止めの内側（高さ 3mm）とボルト穴・切り欠きの天井だけ。
 //   roll を付けると棚の下面が傾き、roll 20° で約 800mm² が 62° のオーバーハングになる（サポートが要る）
-//   止め具のポケットは下向きに開く（天井は 26mm 角のブリッジ）
+//   止め具のポケットは下向きに開く（天井は 30.4mm 角のブリッジ）
 //   tilt 45° のツリーサポートは棚の前端（止めの内側）と左の側面の 2 か所、約 6.3g。止め具のポケットと
 //   ボルト穴にはサポートブロッカー（print_support_blockers）で立てさせない
 //
@@ -160,7 +160,7 @@ side_wall_top = [for (xw = side_wall_x)
     min([for (x = [xw, xw + side_t], y = [wall_y, wall_y + wall_t]) shelf_plane_z(x, y)])];
 
 // 壁板の幅: 側板の範囲と、止め具 2 個（ポケットの外に 3mm の縁）が収まる幅の広い方
-anchor_span = anchor_x * 2 + pbst2_size()[0] + (pocket_clearance + 3) * 2;
+anchor_span = anchor_x * 2 + pbst2_pocket_w(pocket_clearance) + 3 * 2;
 wall_cx = (min(side_wall_x) + max(side_wall_x) + side_t) / 2;
 wall_w = max(max(side_wall_x) + side_t - min(side_wall_x), anchor_span);
 wall_x0 = wall_cx - wall_w / 2;
@@ -331,9 +331,9 @@ if (print_orientation) {
     // 壁に当たる面（Y = wall_back_y）を Z = 0 に
     rotate([-90, 0, 0]) translate([0, -wall_back_y, 0])
         if (print_support_blockers) {
-            // ポケットの天井は 26mm 角のブリッジで刷れるので、中にサポートを立てさせない
+            // ポケットの天井は 30.4mm 角のブリッジで刷れるので、中にサポートを立てさせない
             at_anchors() {
-                w = pbst2_size()[0] + pocket_clearance * 2 + 1;
+                w = pbst2_pocket_w(pocket_clearance) + 1;
                 translate([-w / 2, -w / 2, 0]) cube([w, w, pbst2_height() + 0.2]);
             }
             // ボルト穴と頭ポケット: 印刷時は穴の軸が傾くだけで天井は小さいので、サポートは要らない。
