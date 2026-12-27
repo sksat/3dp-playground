@@ -182,6 +182,20 @@ module pbst2_tab_slot(clearance = 0.1, lip = 0.8, h = undef) {
     }
 }
 
+// ツメの受け付きのポケット: 本体の外形 + clearance の正方形に、2 つのツメの位置の T 字の受けを足したもの
+//   板をブロックにかぶせるとツメが受けに嵌り、板の位置と向きがブロックで決まる（pbst2_pocket はどの向きでも入る代わりに
+//   位置は決まらない）。ブロックはツメが +X と -Y に来る向きで置くこと
+//   clearance: 本体の周りの片側のすき間。受けの手前の爪はブロックの側面から lip の厚さなので、
+//   爪の残りは lip - clearance（既定で 0.6mm）
+//   tab_clearance: 受けの片側のすき間（pbst2_tab_slot の clearance）
+module pbst2_pocket_keyed(clearance = 0.2, tab_clearance = 0.1, lip = 0.8, depth = undef) {
+    d = is_undef(depth) ? _size[2] + 0.2 : depth;
+    assert(clearance < lip - 0.3, "本体のすき間が大きく、受けの爪が残らない");
+    w = _size[0] + clearance * 2;
+    translate([-w / 2, -w / 2, -0.1]) cube([w, w, d + 0.1]);
+    pbst2_at_tabs() pbst2_tab_slot(clearance = tab_clearance, lip = lip, h = d);
+}
+
 // スタンドアロン実行時のプレビュー
 pbst2_block();
 pbst2_screw(17);
