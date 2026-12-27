@@ -28,11 +28,14 @@ pbst2_screw(17);                              // ビス（頭の座面が Z = 17
 pbst2_pocket(clearance = 0.5);                // 板の裏にブロックを埋めるポケット（一辺 pbst2_pocket_w(0.5) = 30.2mm）
 pbst2_screw_hole(board_t = 5, z0 = 12);       // ビスの通し穴（5mm）
 echo(pbst2_screw_engagement(5));              // 板厚 5mm のときビスがブロックにかかる長さ（11mm）
+pbst2_at_tabs() pbst2_tab_slot();             // ツメに嵌る T 字の受け（ツメの位置に置いた切り抜き）
 ```
+
+`pbst2_tab_slot()` は、ブロックのツメに上からかぶせて嵌める T 字の受けの切り抜き。原点は受ける側の面のツメの中心線上（壁の表面）で、受ける部品は +X 側にある。既定のすき間（片側 0.1 mm）で、段階試験片で嵌った溝の寸法になる。
 
 座標系: 原点 = 壁の表面上のブロック中心、+Z = 壁から離れる向き（ブロックは Z = 0〜12）。
 
 板の裏全体を壁に当て、ブロックをポケットに埋める使い方を想定している（ポケットの手前の厚さ = 板厚）。
 ブロックは手で壁に留めるので、ポケットは位置の誤差を見込んで大きめにする。
 
-例: [examples/pbst2_plate.scad](examples/pbst2_plate.scad)（止め具 2 個で壁に留める板）
+例: [examples/pbst2_plate.scad](examples/pbst2_plate.scad)（止め具 2 個で壁に留める板）、[examples/pbst2_tab_clip.scad](examples/pbst2_tab_clip.scad)（ツメに嵌る小片）

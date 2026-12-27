@@ -156,6 +156,32 @@ module pbst2_screw_hole(board_t, z0 = 12, d = 5) {
         cylinder(d = d, h = board_t + 0.2, $fn = 24);
 }
 
+// ツメの位置に子要素を配置: 2 つのツメ（+X と -Y の辺の中央、壁の表面）に、+X がツメの出る向きになるよう回して置く
+module pbst2_at_tabs() {
+    for (r = [0, -90])
+        rotate([0, 0, r]) translate([_size[0] / 2, 0, 0]) children();
+}
+
+// ツメが嵌る T 字の受け（隣のブロックの切り欠きと同じ役目）の切り抜き
+//   原点 = 受ける側の面の、ツメの中心線と壁の表面の交点。ブロックは X < 0 にあり、ツメは +X へ出る。
+//   受ける部品は X > 0 にあり、この形で切り抜く（手前の爪が先端を引っかけて、横に抜けなくなる）。
+//   ツメに上（+Z）からかぶせて嵌める
+//   clearance: 片側のすき間。既定 0.1 で、段階試験片で嵌った溝（空洞 5.4、出っ張り 2.0、開口 3.4〜）になる
+//   lip: 手前の爪の厚さ（ツメの根元の長さより薄く。試験片で嵌ったのは 0.8）
+//   h: 高さ（壁の表面から。既定はツメの高さ + 0.5、受ける部品を貫通させてもよい）
+module pbst2_tab_slot(clearance = 0.1, lip = 0.8, h = undef) {
+    hh = is_undef(h) ? _tab[2] + 0.5 : h;
+    depth = _tab[1] + clearance;
+    translate([0, 0, -0.1]) {
+        // 根元が通る開口
+        translate([-0.1, -(_tab_neck_w / 2 + clearance), 0])
+            cube([lip + 0.2, _tab_neck_w + clearance * 2, hh + 0.1]);
+        // 先端が入る空洞
+        translate([lip, -(_tab[0] / 2 + clearance), 0])
+            cube([depth - lip, _tab[0] + clearance * 2, hh + 0.1]);
+    }
+}
+
 // スタンドアロン実行時のプレビュー
 pbst2_block();
 pbst2_screw(17);
