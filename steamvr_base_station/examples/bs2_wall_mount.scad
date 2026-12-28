@@ -112,6 +112,7 @@ thread_len = 5;            // 先端のネジが切ってある長さ（全長�
 head_clearance = 0.6;      // 頭の凹みの直径のクリアランス
 engage_target = 5.5;       // インサートへのねじ込み量の目標（インサート長 7.62mm より短く）
 min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最小
+bolt_boss_wall = 4;        // 頭の凹みの周りに残す棚板の幅（棚板の後端を手前で切っても、ネジの周りはこの分だけ後ろへ延ばす）
 
 /* [止め具] */
 pocket_rim = 6;            // ポケットの周りに残す、壁板の厚さのままの縁の幅（上と左右）
@@ -287,6 +288,13 @@ module wall_mount() {
         union() {
             // 棚板
             in_bs_frame() shelf_slab(-shelf_w / 2, shelf_w, shelf_back_y);
+            // ネジの周り: 棚板の後端はケーブルのため手前（shelf_back_y）で切るので、頭の凹みが後端から
+            // はみ出さないよう、ネジの軸のまわりを円く後ろへ延ばす（ケーブルはジャックの位置 x = 16mm 付近を通る）
+            in_bs_frame() intersection() {
+                shelf_slab(-shelf_w / 2, shelf_w);
+                bs2_at_bottom_mount() translate([0, 0, -shelf_t - 1])
+                    cylinder(r = head_pocket_d / 2 + bolt_boss_wall, h = shelf_t + 2, $fn = 64);
+            }
             // 前端の止め
             if (lip) in_bs_frame() shelf_lip();
             // 壁板
