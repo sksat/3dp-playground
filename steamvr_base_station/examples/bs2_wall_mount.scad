@@ -3,7 +3,7 @@
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向け、
 // roll だけ左右に傾ける
 //
-// 外形: 89.2mm x 108.9mm x 100.4mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 40°、pan = 45°、roll = 0° のとき）
+// 外形: 89.2mm x 109.9mm x 100.4mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 40°、pan = 45°、roll = 0° のとき）
 //       pan = 0° で 81.8mm x 79.9mm x 69.6mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
 //       外へ逃げるので広い（pan = -45° で 146.7mm x 108.9mm x 134.5mm）
 //       壁板の下端は棚の一番低いところ（前端の下面）に揃える。側板が壁板に付く下端はそれより浅い（side_below_h）
@@ -24,7 +24,8 @@
 //   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす。棚板は本体の背面まであり、ケーブルは
 //   棚板の後端に沿って曲がる（プラグの硬い部分は棚板に当たらない）
 //
-// 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 12mm、2 辺にツメ）を埋めるポケットを掘る。
+// 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 公称 12mm、2 辺にツメ）を埋める
+//   深さ pocket_depth（13mm、段階試験片で決めた）のポケットを掘る。
 //   ポケットの手前は front_t（7mm）で、ビス 16mm のうち 9mm が止め具にかかる。止め具 2 個を 1 つのポケットに埋めるので
 //   ビスの間に壁板の厚い部分が残らず、ビスの周りは手前の板だけで支える。そのためパンチングボードの厚さ（5mm）より厚くし、
 //   ポケットの周りにも壁板の厚さのままの縁を pocket_rim（6mm）残す
@@ -121,6 +122,8 @@ pocket_rim = 6;            // ポケットの周りに残す、壁板の厚さ�
 pocket_bottom_gap = 2;     // ポケットの下側だけ広げるすき間。台は上のツメに掛かるので下は位置決めに使わず、かぶせやすくする
 wall_corner_r = 6;         // 壁板を正面から見た 4 隅の丸み（ポケットの周りの縁と同じ）
 wall_edge_r = 2;           // 壁板の前面の外周の稜の丸み（背面は壁に当たるので角のまま）
+pocket_depth = 13;         // ポケットの深さ。止め具の厚さは公称 12mm だが、段階試験片（P3C・PETG、12.2〜14.2mm）で
+                           // 13mm がほぼ面一（天井のブリッジのたわみでわずかに浮く）だったので 13mm にする
 front_t = 7;               // ポケットの手前の厚さ（ビス 16mm - 止め具にかける長さ）
 pocket_clearance = 0.2;    // ポケットの止め具本体の周りの片側のすき間（受けで位置が決まるので小さい）
 join_play = 0.3;           // 止め具のつなぎ目の遊びの見込み（2 個目の止め具の受けのすき間に足す。推定）
@@ -134,7 +137,7 @@ body_w = bbox[1][0] - bbox[0][0];   // 本体の幅
 shelf_margin = lip ? lip_gap + lip_t : 0;  // 棚板の外形 = 本体の底面の外形 + shelf_margin
 shelf_w = body_w + shelf_margin * 2;
 back_y = bs2_back_y();
-wall_t = pbst2_height() + front_t;  // 壁板の厚さ（止め具のポケット 12mm + 手前 7mm）
+wall_t = pocket_depth + front_t;  // 壁板の厚さ（止め具のポケット 13mm + 手前 7mm）
 
 // 世界座標: ベースステーション座標（steamvr_base_station.scad）を、まず前後の軸（Y）まわりに roll 回して
 // 左右に傾け、次に X 軸まわりに tilt 回して下に向け、最後に鉛直軸（Z）まわりに pan 回して横に向けたもの
@@ -323,14 +326,14 @@ module wall_mount() {
                 cylinder(d = head_pocket_d, h = head_pocket_h + 0.1, $fn = 48);
         }
         // 止め具: 裏面からポケット、手前にビスの通し穴
-        at_anchor(1) pbst2_pocket_row_keyed(n = 2, clearance = pocket_clearance, join_play = join_play);
+        at_anchor(1) pbst2_pocket_row_keyed(n = 2, clearance = pocket_clearance, join_play = join_play, depth = pocket_depth);
         // ポケットの下側を pocket_bottom_gap 広げる（止め具のローカル +Y = 下）
         if (pocket_bottom_gap > 0) at_anchor(1) {
             hw = pbst2_size()[0] / 2 + pocket_clearance;
             translate([-hw, 0, -0.1])
-                cube([anchor_pitch + join_play + hw * 2, hw + pocket_bottom_gap, pbst2_height() + 0.3]);
+                cube([anchor_pitch + join_play + hw * 2, hw + pocket_bottom_gap, pocket_depth + 0.1]);
         }
-        at_anchors() pbst2_screw_hole(board_t = front_t, z0 = pbst2_height(), d = screw_hole_d);
+        at_anchors() pbst2_screw_hole(board_t = front_t, z0 = pocket_depth, d = screw_hole_d);
     }
 }
 
@@ -378,7 +381,7 @@ if (print_orientation) {
             // ポケットの天井は短い辺 26mm 程度のブリッジで刷れるので、中にサポートを立てさせない
             at_anchor(1) {
                 hw = pbst2_size()[0] / 2 + 3;
-                translate([-hw, -hw, 0]) cube([anchor_pitch + hw * 2, hw * 2, pbst2_height() + 0.2]);
+                translate([-hw, -hw, 0]) cube([anchor_pitch + hw * 2, hw * 2, pocket_depth]);
             }
             // ボルト穴と頭ポケット: 印刷時は穴の軸が傾くだけで天井は小さいので、サポートは要らない。
             // 中に残るとボルトの頭が入らなくなる
