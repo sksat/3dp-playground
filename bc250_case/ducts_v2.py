@@ -115,9 +115,10 @@ def exhaust_duct():
 
 
 # intake funnel: from the intake fan (on the heatsink-side wall at the I/O end, X 0..121, inner face Y 75, blowing -Y)
-# down to the space in front of the fin inlet, and along the M.2 SSD into the inlet.
+# down to the space in front of the fin inlet.
 #   - I/O-side wall: an S-curve from the fan's front edge (X 0) to the I/O connectors' face (X 21.8), leaving and
-#     arriving vertical, then straight down the connectors' face and round a small fillet onto the SSD's top
+#     arriving vertical. It stops there: below, the air runs straight down the connectors' face anyway, and a wall
+#     carried on down to the M.2 SSD hit a real one (2026-12-29)
 #   - far wall: an S-curve from the fan's rear edge (X 121) to the heatsink's leading corner (X 47.5), leaving and
 #     arriving vertical, so the air arrives at the fin inlet heading down and turns +X there
 #   - flat top and bottom plates at the fan's height; the board and the SSD are its floor
@@ -131,8 +132,9 @@ PI = dict(
     fan_x=(0.0, 121.0), fan_in_y=75.0, z=(4.5, 124.5),
     x_io=22.6,             # wall centre line: the wall's air-side face at X 21.8, clear of the connectors (X 21, Y 24.6)
     y_io_end=36.0,         # where the I/O-side S-curve reaches the connectors' face
-    y_ssd=7.6,             # just above the M.2 SSD (top Y 6.8)
-    fillet=5.0,            # I/O-side wall onto the SSD
+    # the plates reach down to here, well clear of the M.2 SSD: the board model's SSD is a bare 0.9 mm board
+    # (Y 4.4..5.3), but a real 2280 carries up to 1.5 mm of chips and a label on its 0.8 mm board
+    y_low=12.0,
     x_hs=47.5, y_hs=28.4,  # the heatsink's leading top corner (fins from X 47, top Y 27.6), just clear of it
     wall=1.6, plate=2.0,
     tpm=(14.0, 34.0, 10.6, 115.0, 122.0),                  # 2x7 TPM header on the board: X0, X1, Ymax, Z0, Z1
@@ -157,22 +159,19 @@ def intake_funnel():
     import math
     q = PI
     z0, z1, w, tp = q["z"][0], q["z"][1], q["wall"], q["plate"]
-    r = q["fillet"]
     left_pts = _s_curve((q["fan_x"][0], q["fan_in_y"]), (q["x_io"], q["y_io_end"]))
-    left_pts += [(q["x_io"], y) for y in (q["y_io_end"] - 8.0, q["y_ssd"] + r + 4.0, q["y_ssd"] + r)]
-    left_pts += [(q["x_io"] + r - r * math.cos(math.radians(a)), q["y_ssd"] + r - r * math.sin(math.radians(a))) for a in (30, 60, 90)]
     right_pts = _s_curve((q["fan_x"][1], q["fan_in_y"]), (q["x_hs"], q["y_hs"]))
     left, right = _spline(left_pts), _spline(right_pts)
     def sheet(edge):
         f = Part.Wire(edge).makeOffset2D(w / 2, 0, True, False, False)
         f.translate(V(0, 0, z0))
         return f.extrude(V(0, 0, z1 - z0))
-    # plates: the region between the walls, down to the SSD and the fin inlet
+    # plates: the region between the walls, down along the connectors' face to y_low and over to the fin inlet
     pa, pb = left.Vertexes[-1].Point, right.Vertexes[-1].Point
     pc, pd = right.Vertexes[0].Point, left.Vertexes[0].Point
-    corner = V(q["x_hs"] - 0.5, q["y_ssd"], 0)
-    edges = [left, Part.LineSegment(pa, corner).toShape(), Part.LineSegment(corner, pb).toShape(), right.reversed(),
-             Part.LineSegment(pc, pd).toShape()]
+    low_io, corner = V(q["x_io"], q["y_low"], 0), V(q["x_hs"] - 0.5, q["y_low"], 0)
+    edges = [left, Part.LineSegment(pa, low_io).toShape(), Part.LineSegment(low_io, corner).toShape(),
+             Part.LineSegment(corner, pb).toShape(), right.reversed(), Part.LineSegment(pc, pd).toShape()]
     plate_face = Part.Face(Part.Wire(Part.__sortEdges__(edges)))
     bottom = plate_face.extrude(V(0, 0, tp)); bottom.translate(V(0, 0, z0 - tp))
     lid = plate_face.extrude(V(0, 0, tp)); lid.translate(V(0, 0, z1))

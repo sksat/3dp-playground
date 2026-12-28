@@ -33,7 +33,7 @@ FAN_ZC = (HS["z0"] + HS["z1"]) / 2          # fans centred on the fins' height
 # the space in front of the fins
 INTAKE_X0 = 0.0
 INTAKE_Y_OUT = 100.0                         # outer face of the fan (the case wall goes here)
-X_IO, Y_SSD = 21.8, 7.6                      # face of the I/O connectors; just above the M.2 SSD (top Y 6.8)
+X_IO, Y_SSD = 21.8, 12.0                     # face of the I/O connectors; the funnel plates stop here, clear of the SSD
 # exhaust: duct from the fin outlet to the end fan, then straight out
 DUCT_L = 90.0                                # widening length past the board's end (as ducts_v2.py)
 # PSU: back side, rear (AC inlet, switch, exhaust) at the I/O end, its fan facing the outer wall
