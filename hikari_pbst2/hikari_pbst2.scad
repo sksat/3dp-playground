@@ -226,6 +226,28 @@ module pbst2_pocket_keyed(clearance = 0.2, tab_clearance = 0.1, lip = 0.8, depth
     pbst2_at_tabs() pbst2_tab_slot(clearance = tab_clearance, lip = lip, h = d);
 }
 
+// ツメでつないだ n 個のブロック（+X 向きに並べる。原点 = 1 個目の中心）を 1 つに埋める、受け付きのポケット
+//   つないだブロック同士は位置が決まるので、1 枚の板に止め具を 2 個以上使っても受けで位置と向きを決められる
+//   （別々に留めた止め具に受け付きのポケットを 2 つ使うと、止め具どうしの位置が合っていないとはまらない）。
+//   受けは外に出ているツメ（各ブロックの -Y と、最後のブロックの +X）に付ける
+//   join_play: つなぎ目の遊びの見込み（ツメの先端 5.2 が切り欠き 5.6 の中で横に ±0.2、出っ張り 1.9 が奥行き 2.2 の
+//   中で 0.3 動く分。推定）。2 個目以降のブロックの受けのすき間と、ポケットの長さに足す
+module pbst2_pocket_row_keyed(n = 2, clearance = 0.2, tab_clearance = 0.1, join_play = 0.3, lip = 0.8, depth = undef) {
+    d = is_undef(depth) ? _size[2] + 0.2 : depth;
+    assert(n >= 1);
+    assert(clearance < lip - 0.3, "本体のすき間が大きく、受けの爪が残らない");
+    hw = _size[0] / 2;
+    x1 = (n - 1) * (pbst2_join_pitch() + join_play) + hw + clearance;
+    translate([-hw - clearance, -hw - clearance, -0.1]) cube([x1 + hw + clearance, _size[1] + clearance * 2, d + 0.1]);
+    for (i = [0:n - 1]) {
+        tc = tab_clearance + (i > 0 ? join_play : 0);
+        translate([i * pbst2_join_pitch(), 0, 0]) {
+            rotate([0, 0, -90]) translate([hw, 0, 0]) pbst2_tab_slot(clearance = tc, lip = lip, h = d);
+            if (i == n - 1) translate([hw, 0, 0]) pbst2_tab_slot(clearance = tc, lip = lip, h = d);
+        }
+    }
+}
+
 // スタンドアロン実行時のプレビュー
 pbst2_block();
 pbst2_screw(17);
