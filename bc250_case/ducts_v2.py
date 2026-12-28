@@ -7,8 +7,10 @@
 #     (smoothstep: no kink where it leaves the straight part or meets the fan), with corners rounded more and more
 #     toward the fan; the steepest wall leans 39 deg off the axis
 #   - a fan flange at X 387.5 with the fan's four holes (105 mm pitch)
-#   - held on the board by the two holes of the board's original rear bracket (X 298.5, Z 21.5 and 31.5): M3 screws from
-#     the backplate side through the PCB into heat-set inserts in a rib on the duct's bottom wall
+#   - held by the fan's four screws (into inserts in the flange) and by three tabs on its bottom screwed down into heat-set inserts in
+#     the floor (M3 from above, before the top goes on): one off the straight part's heatsink side just past the fins,
+#     two beside the flange. The board's original rear-bracket holes (an earlier mount, M3 from the backplate side
+#     into the duct) left no room to place the screw or bring a driver in
 #   Prints standing on the fan flange: the widening walls lean at 59 deg or steeper, the rest is vertical.
 #
 # Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes print/duct_exhaust_v2.FCStd.
@@ -32,11 +34,16 @@ P = dict(
     widen=90.0,            # length of the widening part
     sections=11,           # loft sections along it
     r_in=(1.0, 12.0),      # inside corner radius at the fin outlet and at the fan
-    fan=120.0, fan_t=25.0, fan_pitch=105.0, fan_hole=4.4,   # #6 fan screws through, nut or self-tapping into the fan
+    fan=120.0, fan_t=25.0, fan_pitch=105.0,
+    # behind each flange the corners outside the fan's round opening were dead pockets; a bell mouth fills them, from
+    # the opening's edge (r 58) out to the duct's full section 15 mm in. The fans' screws come in from outside, through
+    # the case wall and the fan, into M3 heat-set inserts in that fill (pressed in from the fan side before assembly):
+    # a nut on the inside could not be reached (2026-12-29)
+    bell_l=15.0, bell_r1=86.0, fan_insert_l=6.0,
     fan_open=116.0,
     fan_zc=64.5,           # the end fan's centre height (the fins' middle)
     flange_t=3.0,
-    rear_holes=((298.5, 21.5), (298.5, 31.5)),             # the board's original rear-bracket holes (X, Z)
+    tab_t=4.0, tab_hole=3.4,                               # floor tabs: thickness, M3 clearance
     insert_d=4.2, insert_l=6.0, m3_clear=3.4,
     j4003=(295.5, 301.5, 123.7),                           # 2x8 header on the board's top edge, above the fins
 )
@@ -60,8 +67,35 @@ def rounded_rect(x, y0, y1, z0, z1, r):
     return Part.Wire(e)
 
 
+def _bell(centre, axis):
+    """The fill behind a flange's corners: a square prism bell_l deep, less a cone from the fan opening (r 58) at the
+    flange to bell_r1 (past the section's corners) at its far end; the caller trims it to the duct's passage."""
+    c, a = V(*centre), V(*axis)
+    l, r0 = P["bell_l"], P["fan_open"] / 2
+    prism = Part.makeCylinder(P["bell_r1"] + 10.0, l, c, a)
+    return prism.cut(Part.makeCone(r0, P["bell_r1"], l + 0.02, c - a * 0.01, a))
+
+
 def smooth(t):
     return t * t * (3.0 - 2.0 * t)
+
+
+def exhaust_tabs():
+    """The duct's floor tabs: (outline in XY, (hole X, Y, tab bottom Z)). The straight part's tab is a right triangle
+    whose long side faces the fan, so standing on the flange it prints without support; the two beside the flange rise
+    from the bed."""
+    w, g = P["wall"], P["gap"]
+    xa = P["fin_x1"] + g
+    xf = P["board_end_x"] + g + P["widen"]
+    yo = P["fin_y1"] + g + w - 0.5                        # the straight part's heatsink-side face (overlapped)
+    z_st = P["fin_z"][0] - g - w                           # its bottom
+    yc = (P["pcb_face_y"] + P["fin_y1"]) / 2
+    fy0, fy1 = yc - P["fan"] / 2, yc + P["fan"] / 2
+    z_fl = P["fan_zc"] - P["fan"] / 2 - w                  # the widening part's bottom at the flange
+    t1 = ([(xa + 2.5, yo), (xa + 16.5, yo), (xa + 2.5, yo + 14.0)], (xa + 7.0, yo + 4.5, z_st))
+    t2 = ([(xf - 12.5, fy1 - 2.0), (xf, fy1 - 2.0), (xf, fy1 + 12.0), (xf - 12.5, fy1 + 12.0)], (xf - 6.5, fy1 + 6.0, z_fl))
+    t3 = ([(xf - 12.5, fy0 - 12.0), (xf, fy0 - 12.0), (xf, fy0 + 2.0), (xf - 12.5, fy0 + 2.0)], (xf - 6.5, fy0 - 6.0, z_fl))
+    return [t1, t2, t3]
 
 
 def exhaust_duct():
@@ -95,20 +129,16 @@ def exhaust_duct():
     flange = Part.makeBox(t, P["fan"], P["fan"], V(xf - t, fy0, fz0)).cut(
         Part.makeCylinder(P["fan_open"] / 2, t + 2, V(xf - t - 1, yc, P["fan_zc"]), V(1, 0, 0)))
     s = P["fan_pitch"] / 2
-    for dy in (-s, s):
-        for dz in (-s, s):
-            flange = flange.cut(Part.makeCylinder(P["fan_hole"] / 2, t + 2, V(xf - t - 1, yc + dy, P["fan_zc"] + dz), V(1, 0, 0)))
-    # rib on the bottom wall along the PCB, carrying the inserts for the board's rear-bracket holes
-    (hx, hz_lo), (_, hz_hi) = P["rear_holes"]
-    rib_h = hz_hi + 6.0 - (z0 - w)
-    rib = Part.makeBox(9.0, 7.0, rib_h, V(hx - 4.5, y0, z0 - w))
-    # its end toward the fan slopes at 45 deg, so it needs no support when the duct stands on its flange
-    xr = hx + 4.5
-    tail = Part.Face(Part.makePolygon([V(xr, y0, z0 - w), V(xr + 7.0, y0, z0 - w), V(xr, y0 + 7.0, z0 - w), V(xr, y0, z0 - w)])).extrude(V(0, 0, rib_h))
-    rib = rib.fuse(tail)
-    for _, hz in P["rear_holes"]:
-        rib = rib.cut(Part.makeCylinder(P["insert_d"] / 2, P["insert_l"] + 0.5, V(hx, y0 - 0.5, hz), V(0, 1, 0)))
-    duct = straight.fuse([widen, flange, rib]).removeSplitter()
+    flange = flange.fuse(_bell((xf - t + 0.01, yc, P["fan_zc"]), (-1, 0, 0)).common(inner))
+    flange = flange.cut([Part.makeCylinder(P["insert_d"] / 2, P["fan_insert_l"] + 0.01, V(xf + 0.01, yc + dy, P["fan_zc"] + dz),
+                                           V(-1, 0, 0)) for dy in (-s, s) for dz in (-s, s)])
+    # floor tabs (exhaust_tabs()): kept out of the air passage
+    tabs = []
+    for shape_pts, (hx, hy, hz) in exhaust_tabs():
+        tab = Part.Face(Part.makePolygon([V(x, y, hz) for x, y in shape_pts + [shape_pts[0]]])).extrude(V(0, 0, P["tab_t"]))
+        tabs.append(tab.cut(Part.makeCylinder(P["tab_hole"] / 2, P["tab_t"] + 2, V(hx, hy, hz - 1))))
+    tabs = Part.makeCompound(tabs).cut(inner)
+    duct = straight.fuse([widen, flange, tabs]).removeSplitter()
     jx0, jx1, jz = P["j4003"]
     duct = duct.cut(Part.makeBox(jx1 - jx0, 14.0, 30.0, V(jx0, -2.0, jz)))         # clear of the 2x8 header
     return duct
@@ -117,13 +147,13 @@ def exhaust_duct():
 # intake funnel: from the intake fan (on the heatsink-side wall at the I/O end, X 0..121, inner face Y 75, blowing -Y)
 # down to the space in front of the fin inlet.
 #   - I/O-side wall: an S-curve from the fan's front edge (X 0) to the I/O connectors' face (X 21.8), leaving and
-#     arriving vertical. It stops there: below, the air runs straight down the connectors' face anyway, and a wall
-#     carried on down to the M.2 SSD hit a real one (2026-12-29)
+#     arriving vertical, then straight down the connectors' face to y_wall_end, a little above the pin headers there,
+#     well clear of the M.2 SSD (a wall carried on down over the SSD, with a fillet onto it, hit a real one: 2026-12-29)
 #   - far wall: an S-curve from the fan's rear edge (X 121) to the heatsink's leading corner (X 47.5), leaving and
 #     arriving vertical, so the air arrives at the fin inlet heading down and turns +X there
 #   - flat top and bottom plates at the fan's height; the board and the SSD are its floor
 #   - held like the exhaust duct: a flange at the fan face takes the fan's four screws (through the case wall and the
-#     fan, nuts inside the funnel). Its opening is open to the top above where the circle would overhang more than
+#     fan, into heat-set inserts in the flange). Its opening is open to the top above where the circle would overhang more than
 #     45 deg, since the flange stands upright when the body prints. Two pins on the floor locate the bottom plate.
 #   - the lid is screwed into two bosses outside the walls (heat-set inserts from the top)
 #   Printed in two pieces with no support: the body (bottom plate and walls, standing on the plate) and the lid (the top
@@ -135,6 +165,7 @@ PI = dict(
     # the plates reach down to here, well clear of the M.2 SSD: the board model's SSD is a bare 0.9 mm board
     # (Y 4.4..5.3), but a real 2280 carries up to 1.5 mm of chips and a label on its 0.8 mm board
     y_low=12.0,
+    y_wall_end=16.0,       # the I/O-side wall stops a few mm over the pin headers' tips (TPM header to Y 10.6)
     x_hs=47.5, y_hs=28.4,  # the heatsink's leading top corner (fins from X 47, top Y 27.6), just clear of it
     wall=1.6, plate=2.0,
     tpm=(14.0, 34.0, 10.6, 115.0, 122.0),                  # 2x7 TPM header on the board: X0, X1, Ymax, Z0, Z1
@@ -160,6 +191,7 @@ def intake_funnel():
     q = PI
     z0, z1, w, tp = q["z"][0], q["z"][1], q["wall"], q["plate"]
     left_pts = _s_curve((q["fan_x"][0], q["fan_in_y"]), (q["x_io"], q["y_io_end"]))
+    left_pts += [(q["x_io"], y) for y in (q["y_io_end"] - 8.0, q["y_wall_end"] + 6.0, q["y_wall_end"])]
     right_pts = _s_curve((q["fan_x"][1], q["fan_in_y"]), (q["x_hs"], q["y_hs"]))
     left, right = _spline(left_pts), _spline(right_pts)
     def sheet(edge):
@@ -185,8 +217,10 @@ def intake_funnel():
     flange = flange.cut([Part.makeCylinder(ro, ft + 2, V(xc, y_f - 1, zc), V(0, 1, 0)),
                          Part.makeBox(2 * hw, ft + 2, z1 - zh + 1, V(xc - hw, y_f - 1, zh))])
     sp = P["fan_pitch"] / 2
-    flange = flange.cut([Part.makeCylinder(P["fan_hole"] / 2, ft + 2, V(xc + dx, y_f - 1, zc + dz), V(0, 1, 0))
-                         for dx in (-sp, sp) for dz in (-sp, sp)])
+    passage = plate_face.extrude(V(0, 0, z1 - z0)); passage.translate(V(0, 0, z0))
+    flange = flange.fuse(_bell((xc, y_f + 0.01, zc), (0, -1, 0)).common(passage))
+    flange = flange.cut([Part.makeCylinder(P["insert_d"] / 2, P["fan_insert_l"] + 0.01, V(xc + dx, q["fan_in_y"] + 0.01, zc + dz),
+                                           V(0, -1, 0)) for dx in (-sp, sp) for dz in (-sp, sp)])
     # lid bosses: outside each wall, tangent to it, from the bottom plate's underside to the walls' top
     bosses, lid_holes = [], []
     for edge in (left, right):

@@ -50,13 +50,10 @@ def cyl(c, d, h, axis):
 
 IO_RIM_Y = -93.0                      # the tray rim at the I/O end stops here (the PSU starts at Y -91.5)
 # screws that hold the walls (walls_v2.py), shared so the inserts in the tray and the top line up with the holes:
-# side walls into the tray rim (bottom, Z 25) and the top rim (top, Z 175); the end walls into the rims across X
+# side walls into the tray rim (bottom) and the top rim (top), at X positions per printer (PROFILES: they depend on the
+# seams); the end walls into the rims across X
 SCREWS = dict(
     z_bot=13.0, z_top=179.0,                     # mid-height of the tray rim (Z 8..18) and the top rim (Z 174..184)
-    py_bot=(170.0, 250.0, 310.0, 400.0),             # no tray rim under the intake fan (X 0..122)
-    ny_bot=(50.0, 110.0, 200.0, 250.0, 320.0, 400.0),
-    py_top=(20.0, 100.0, 170.0, 250.0, 310.0, 400.0),
-    ny_top=(20.0, 100.0, 200.0, 250.0, 320.0, 400.0),
     end_bot=(-80.0, 90.0), end_top=(-80.0, -20.0, 50.0, 90.0),   # end-fan wall, clear of the fan (Y -46..76)
     # I/O end: the rim corner beyond the PSU, and a block of rim at Y 44 for the +Y half (its corner is the intake
     # fan's; Y 41..47 is clear of the funnel's wall, X 19, and of its lid boss, from Y 48.7); the +Y half's top
@@ -75,7 +72,7 @@ def _pad_under(shape, z_cut, z_top):
     return pad
 
 
-def tray(ducts=None):
+def tray(ducts=None, profile="a1mini"):
     w, th, t, clr = P["wall"], P["tray_h"], P["pcb_t"], P["clr"]
     (ix0, ix1), (iy0, iy1) = P["ix"], P["iy"]
     px0, px1, py0, py1, pz0, pz1 = P["psu"]
@@ -129,7 +126,8 @@ def tray(ducts=None):
     floor = floor.fuse(pads)
     # inserts for the walls' bottom screws (walls_v2.py), into the rim from its outer face
     ins = []
-    for side, xs_ in ((1, SCREWS["py_bot"]), (-1, SCREWS["ny_bot"])):
+    sc = PROFILES[profile]["screws"]
+    for side, xs_ in ((1, sc["py_bot"]), (-1, sc["ny_bot"])):
         y = iy1 + 0.01 if side > 0 else iy0 - 0.01
         ins += [cyl((x, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (0, -side, 0)) for x in xs_]
     ins += [cyl((ix1 + 0.01, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (-1, 0, 0)) for y in SCREWS["end_bot"]]
@@ -144,6 +142,11 @@ def tray(ducts=None):
         floor = floor.fuse([_pad_under(body, 3.5, top), _pad_under(exhaust, 3.05, top)] +
                            [cyl((x, y, -0.01), ducts_v2.PI["pin_d"], 4.5 - 0.1, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]] +
                            [cyl((x, y, -0.01), 8.0, top, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]])   # fills the pad's hole
+        # bosses under the exhaust duct's floor tabs, with an insert for the M3 driven down through each tab: M3 x 4
+        # inserts, 5 mm deep into the boss and the floor (0.4 mm of floor left under)
+        for _, (hx, hy, hz) in ducts_v2.exhaust_tabs():
+            floor = floor.fuse(cyl((hx, hy, -0.01), 9.0, hz - P["pad_gap"], (0, 0, 1))).cut(
+                cyl((hx, hy, hz - P["pad_gap"] - 5.0), P["insert_d"], 5.1, (0, 0, 1)))
     return floor.removeSplitter()
 
 
@@ -152,8 +155,8 @@ def tray(ducts=None):
 # through the floor (Z -3) up to Z 2.4, the top of the duct pads: around each joint the floor is thickened to that
 # height, which clears everything that stands on the floor (the lowest, the ducts, sit at 2.5). Tongues point +X across
 # the X seams and -Y across a Y seam (the +Y pieces carry them, so the sockets are cut in the plain floor under the PSU
-# and not through the rail). Across the X seams an M3 x 16 through ears on each wall pulls the seam shut (as v1); a Y
-# seam has no room for ears (the PSU and the bracket at the I/O end, the end fan at the other), the end walls bridge it.
+# and not through the rail). The side walls hold the X seams shut from outside (screws either side, PROFILES); v1's
+# ears with an M3 across the seam left no room for the bolt's head by the rim nor for a driver past the PSU's cradle.
 SPLIT = dict(
     seam_gap=0.2, band_z=2.4,
     # the dovetails taper 2 deg a flank, narrow end up: the socket's piece is lowered over the tongue, wide end first,
@@ -162,7 +165,6 @@ SPLIT = dict(
     # free one, the wrong way round. The clearance is v1's tested 0.15 (0.084 mm square to the flanks), the same all
     # the way up
     dovetail_clr=0.15, taper_deg=2.0,
-    ear_depth=10.0,
 )
 PROFILES = {
     # A1 mini (180 mm bed): 3 x 2 pieces. Seams across X at 150 (past the PSU's stop, X 148.5) and 285 (short of the
@@ -170,8 +172,14 @@ PROFILES = {
     "a1mini": dict(
         bed=180.0, out="print", x=(150.0, 285.0), y=-3.7,
         # joint centres: per X seam, Y positions for each row (-Y first); per column, X positions along the Y seam
-        x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (45.0, 80.0))},
+        x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (55.0, 85.0))},   # off the duct's tab
         y_joints=((55.0, 100.0), (185.0, 250.0), (300.0, 350.0)),   # 12 mm thickened round each: clear of the X seams
+        # the side walls' screws into the rims. A screw 10 mm either side of each floor seam, both in the same wall
+        # piece (walls_v2.PROFILES puts the wall seams elsewhere), lets the wall hold the seam shut from outside
+        screws=dict(py_bot=(140.0, 160.0, 275.0, 295.0, 360.0, 410.0),          # no rim under the intake fan (X < 122)
+                    ny_bot=(30.0, 90.0, 140.0, 160.0, 230.0, 275.0, 295.0, 360.0, 410.0),
+                    py_top=(20.0, 100.0, 155.0, 200.0, 250.0, 300.0, 350.0, 410.0),
+                    ny_top=(20.0, 100.0, 155.0, 220.0, 260.0, 330.0, 410.0)),
     ),
     # P3C (256 x 256 x 260 mm): the whole width fits, so 2 pieces with one seam across X at 200 (each piece within
     # 256 mm with the I/O ledge and the tongues). Joints at Y +-25 and +-60, off the rail
@@ -179,6 +187,10 @@ PROFILES = {
         bed=256.0, out="print_p3c", x=(200.0,), y=None,
         x_joints={200.0: ((-60.0, -25.0, 25.0, 60.0),)},
         y_joints=(),
+        screws=dict(py_bot=(190.0, 210.0, 300.0, 400.0),
+                    ny_bot=(50.0, 110.0, 190.0, 210.0, 320.0, 400.0),
+                    py_top=(20.0, 100.0, 165.0, 210.0, 300.0, 400.0),
+                    ny_top=(20.0, 100.0, 165.0, 210.0, 320.0, 400.0)),
     ),
 }
 
@@ -229,19 +241,6 @@ def split(floor, profile="a1mini"):
                 L = L.fuse([box(sx - 20.0, yc - 12.0, -w, sx - sg, yc + 12.0, bz), _dovetail((sx, yc), 0, -w, bz + w)])
                 R = R.fuse(box(sx + sg, yc - 12.0, -w, sx + 16.0, yc + 12.0, bz)).cut(
                     _dovetail((sx, yc), 0, -w, bz + w, dc, 1.0))
-            # ears on the wall's inside face with an M3 x 16 across the seam (teardrop top: no bridge), nut on the right
-            walls = ([(iy0, -1)] if r == 0 else []) + ([(iy1, 1)] if r == nrow - 1 else [])
-            for y_wall, side in walls:
-                yb, zb = y_wall - side * 6.0, 11.0
-                hole = cyl((sx - 9.0, yb, zb), m3, 18.0, (1, 0, 0)).fuse(
-                    Part.Face(Part.makePolygon([V(sx - 9.0, yb - 1.2, zb + 1.2), V(sx - 9.0, yb, zb + 2.4),
-                                                V(sx - 9.0, yb + 1.2, zb + 1.2), V(sx - 9.0, yb - 1.2, zb + 1.2)])).extrude(V(18.0, 0, 0)))
-                ey0, ey1 = sorted((y_wall, y_wall - side * S["ear_depth"]))
-                rn = 3.35
-                nut = Part.Face(Part.makePolygon([V(sx + 5.6, yb + rn * math.cos(math.radians(a)), zb + rn * math.sin(math.radians(a)))
-                                                  for a in range(30, 391, 60)])).extrude(V(3.0, 0, 0))
-                L = L.fuse(box(sx - 8.0, ey0, -0.01, sx - sg, ey1, 18.0)).cut(hole)
-                R = R.fuse(box(sx + sg, ey0, -0.01, sx + 8.0, ey1, 18.0)).cut([hole, nut])
             pieces[(r, c)], pieces[(r, c + 1)] = L, R
     # Y seam: tongue on the +Y piece pointing -Y, socket in the -Y piece
     if Q["y"] is not None:
@@ -262,7 +261,8 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
         d = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == p), None) or \
             App.openDocument(p, hidden=True)
         return d.getObject("Body").Shape
-    shape = tray((part("duct_intake_v2_body"), part("duct_exhaust_v2")))
+    ducts = (part("duct_intake_v2_body"), part("duct_exhaust_v2"))
+    shape = tray(ducts)                                    # the whole floor, with the A1 mini's screw positions
     doc = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == path), None)
     if doc is None:
         doc = App.newDocument("floor_v2")
@@ -279,7 +279,8 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
     for prof in profiles:
         out = os.path.join(HERE, PROFILES[prof]["out"])
         os.makedirs(out, exist_ok=True)
-        for name, sh in split(shape, prof).items():
+        whole = shape if prof == "a1mini" else tray(ducts, prof)   # the inserts sit where that printer's walls screw
+        for name, sh in split(whole, prof).items():
             ducts_v2._save(out, name, sh)
             report(prof, name, sh)
     return doc

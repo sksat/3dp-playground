@@ -50,13 +50,13 @@ W = dict(
 # along X keeps clear of the board clamps (Y -5..5). The end walls split where the top does.
 PROFILES = {
     "a1mini": dict(
-        py_seams=(135.0, 275.0), ny_seams=(160.0, 290.0),
+        py_seams=(130.0, 265.0), ny_seams=(170.0, 300.0),   # off the floor's seams (150, 285): see floor_v2's screws
         top_x=(140.0, 280.0), top_y=40.0,                   # floor: 150, 285 and Y -3.7
         top_x_joints=((-80.0, -45.0), (60.0, 85.0)),        # per row: Y of the joints across the X seams
         top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
     ),
     "p3c": dict(
-        py_seams=(210.0,), ny_seams=(225.0,),               # screws at 170 and 250 (+Y), 200 and 250 (-Y)
+        py_seams=(240.0,), ny_seams=(250.0,),               # off the floor's seam (200) and its screws (190, 210)
         top_x=(180.0,), top_y=None,                         # floor: 200; the whole width fits, end walls in one piece
         top_x_joints=((-80.0, -40.0, 40.0, 80.0),),
         top_y_joints=(),
@@ -116,6 +116,7 @@ def build(profile="a1mini"):
     fxc = sum(P["intake_fan_x"]) / 2
     fzc, eyc = P["fan_zc"], P["end_fan_yc"]
     zb, zt = SCREWS["z_bot"], SCREWS["z_top"]
+    sc = F.PROFILES[profile]["screws"]
     ty = Q["top_y"]
     end_seam = [(ty - kseam, ty + kseam, -big, big)] if ty is not None else []
     sy0, sy1 = -1.0 - P["io_slot_clr"], 26.5 + P["io_slot_clr"]
@@ -127,7 +128,7 @@ def build(profile="a1mini"):
     parts["py"] = parts["py"].cut([cyl((fxc + dx, iy1 - 1, fzc + dz), P["fan_hole"], w + 2, (0, 1, 0)) for dx in (-s, s) for dz in (-s, s)])
     parts["end_fan"] = parts["end_fan"].cut([cyl((ix1 - 1, eyc + dy, fzc + dz), P["fan_hole"], w + 2, (1, 0, 0))
                                              for dy in (-s, s) for dz in (-s, s)])
-    for key, side, bot, topx in (("py", 1, SCREWS["py_bot"], SCREWS["py_top"]), ("ny", -1, SCREWS["ny_bot"], SCREWS["ny_top"])):
+    for key, side, bot, topx in (("py", 1, sc["py_bot"], sc["py_top"]), ("ny", -1, sc["ny_bot"], sc["ny_top"])):
         y_out = iy1 + w + 1 if side > 0 else iy0 - w - 1
         parts[key] = parts[key].cut([thru((x, y_out, z), (0, -side, 0)) for x, z in [(x, zb) for x in bot] + [(x, zt) for x in topx]])
     parts["end_fan"] = parts["end_fan"].cut([thru((ix1 + w + 1, y, zb), (-1, 0, 0)) for y in SCREWS["end_bot"]] +
@@ -147,10 +148,10 @@ def build(profile="a1mini"):
     u_end = (iy0 + me, iy1 - me)
     seams_x = lambda xs_: [(x - kseam, x + kseam, -big, big) for x in xs_]
     parts["py"] = parts["py"].cut(band_holes(
-        *u_side, [(fxc + dx, fzc + dz, ks) for dx in (-s, s) for dz in (-s, s)] + [(x, zb, ks) for x in SCREWS["py_bot"]],
+        *u_side, [(fxc + dx, fzc + dz, ks) for dx in (-s, s) for dz in (-s, s)] + [(x, zb, ks) for x in sc["py_bot"]],
         seams_x(Q["py_seams"]), lambda u, v: V(u, iy1 + w + 1, v), V(0, -1, 0)))
     parts["ny"] = parts["ny"].cut(band_holes(
-        *u_side, [(x, zb, ks) for x in SCREWS["ny_bot"]],
+        *u_side, [(x, zb, ks) for x in sc["ny_bot"]],
         seams_x(Q["ny_seams"]), lambda u, v: V(u, iy0 - w - 1, v), V(0, 1, 0)))
     parts["end_fan"] = parts["end_fan"].cut(band_holes(
         *u_end, [(eyc + dy, fzc + dz, ks) for dy in (-s, s) for dz in (-s, s)] + [(y, zb, ks) for y in SCREWS["end_bot"]],
@@ -174,7 +175,7 @@ def build(profile="a1mini"):
     # the bracket fills the I/O slot only up to Z 120 (the PCB's top edge is at Z 125)
     slot_filler = box(-w, sy0 + clr, 120.3, 0.0, sy1 - clr, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, slot_filler] + [clamp(*c) for c in W["clamps"]])
-    for side, topx in ((1, SCREWS["py_top"]), (-1, SCREWS["ny_top"])):
+    for side, topx in ((1, sc["py_top"]), (-1, sc["ny_top"])):
         y_in = iy1 + 0.01 if side > 0 else iy0 - 0.01
         top = top.cut([cyl((x, y_in, zt), ins_d, ins_l, (0, -side, 0)) for x in topx])
     top = top.cut([cyl((ix1 + 0.01, y, zt), ins_d, ins_l, (-1, 0, 0)) for y in SCREWS["end_top"]] +
