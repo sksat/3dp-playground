@@ -3,7 +3,7 @@
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向け、
 // roll だけ左右に傾ける
 //
-// 外形: 87.3mm x 107.1mm x 108.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
+// 外形: 87.3mm x 107.1mm x 111.4mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
 //       pan = 0° で 81.8mm x 76.2mm x 74.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
 //       外へ逃げるので広い（pan = -45° で 144.9mm x 107.1mm x 152.1mm）
 //       壁板の下端は棚の一番低いところ（前端の下面）に揃える。側板が壁板に付く下端はそれより浅い（side_below_h）
@@ -115,6 +115,8 @@ min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最�
 
 /* [止め具] */
 pocket_rim = 6;            // ポケットの周りに残す、壁板の厚さのままの縁の幅（上と左右）
+wall_corner_r = 6;         // 壁板を正面から見た 4 隅の丸み（ポケットの周りの縁と同じ）
+wall_edge_r = 2;           // 壁板の前面の外周の稜の丸み（背面は壁に当たるので角のまま）
 front_t = 7;               // ポケットの手前の厚さ（ビス 16mm - 止め具にかける長さ）
 pocket_clearance = 0.2;    // ポケットの止め具本体の周りの片側のすき間（受けで位置が決まるので小さい）
 join_play = 0.3;           // 止め具のつなぎ目の遊びの見込み（右の止め具の受けのすき間に足す。推定）
@@ -175,6 +177,11 @@ wall_cx = (min(side_wall_x) + max(side_wall_x) + side_t) / 2;
 wall_w = max(max(side_wall_x) + side_t - min(side_wall_x), anchor_span);
 wall_x0 = wall_cx - wall_w / 2;
 wall_x1 = wall_cx + wall_w / 2;
+// 側板の壁側の端: 壁板の左右の端に揃える（壁板が止め具の幅で側板の範囲より広いと、側板が内側に入って段差になる）。
+// 棚側の端は棚の左右の端のままなので、側板は壁へ向かって外へ少し開く
+arm_x = [wall_x0, wall_x1 - side_t];
+arm_top = [for (xw = arm_x)
+    min([for (x = [xw, xw + side_t], y = [wall_y, wall_y + wall_t]) shelf_plane_z(x, y)])];
 // 壁板の下端 = 棚の一番低いところ（棚板の下面の外形の頂点の最低点。前は円弧を 2° ごとに見る）
 shelf_r = bs2_front_arc()[1] + shelf_margin;
 shelf_bottom_pts = concat(
@@ -183,7 +190,7 @@ shelf_bottom_pts = concat(
     [[-shelf_w / 2, back_y], [shelf_w / 2, back_y]]);
 shelf_low_z = min([for (p = shelf_bottom_pts) to_world([p[0], p[1], -shelf_t])[2]]);
 wall_bottom_z = shelf_low_z;
-wall_top_z = max(side_wall_top) + above_h;
+wall_top_z = max(arm_top) + above_h;
 
 head_pocket_d = head_d + head_clearance;
 // 頭の座面から棚の上面までの厚さ（seat）は、ねじ込み量 = bolt_len - seat - 底面パッドの段差 が目標になるように決める。
@@ -274,6 +281,20 @@ module wall_slab(x0, w, z0, z1) {
         cube([w, wall_t, z1 - z0]);
 }
 
+// 壁板: 正面から見た 4 隅を wall_corner_r、前面の外周の稜を wall_edge_r で丸める（背面は平ら）。
+// 各隅に「背面までの円柱 + 前面の稜を丸めるトーラス」を置いて hull でつなぐ
+module wall_plate() {
+    r = wall_corner_r;
+    e = wall_edge_r;
+    hull()
+        for (x = [wall_x0 + r, wall_x1 - r], z = [wall_bottom_z + r, wall_top_z - r])
+            translate([x, 0, z]) rotate([-90, 0, 0]) {
+                translate([0, 0, wall_y + e]) cylinder(r = r, h = wall_t - e, $fn = 48);
+                translate([0, 0, wall_y + e])
+                    rotate_extrude($fn = 48) translate([r - e, 0]) circle(r = e, $fn = 16);
+            }
+}
+
 module wall_mount() {
     difference() {
         union() {
@@ -282,12 +303,12 @@ module wall_mount() {
             // 前端の止め
             if (lip) in_bs_frame() shelf_lip();
             // 壁板
-            wall_slab(wall_x0, wall_x1 - wall_x0, wall_bottom_z, wall_top_z);
-            // 側板: 棚板の端と壁板を hull でつなぐ
+            wall_plate();
+            // 側板: 棚板の端と壁板の左右の端を hull でつなぐ
             for (i = [0, 1])
                 hull() {
                     in_bs_frame() shelf_slab(side_x0s[i], side_t);
-                    wall_slab(side_wall_x[i], side_t, max(wall_bottom_z, side_wall_top[i] - side_below_h), side_wall_top[i]);
+                    wall_slab(arm_x[i], side_t, max(wall_bottom_z, arm_top[i] - side_below_h), arm_top[i]);
                 }
         }
         // ボルト穴（貫通）とボルト頭ポケット（下面から）
