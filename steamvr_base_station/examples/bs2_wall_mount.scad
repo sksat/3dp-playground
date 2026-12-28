@@ -3,9 +3,10 @@
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向け、
 // roll だけ左右に傾ける
 //
-// 外形: 86.6mm x 105.1mm x 124.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
-//       pan = 0° で 81.8mm x 74.2mm x 90.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
-//       外へ逃げるので広い（pan = -45° で 144.9mm x 105.1mm x 168.1mm）
+// 外形: 86.6mm x 105.1mm x 108.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
+//       pan = 0° で 81.8mm x 74.2mm x 74.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
+//       外へ逃げるので広い（pan = -45° で 144.9mm x 105.1mm x 152.1mm）
+//       壁板の下端は棚の一番低いところ（前端の下面）に揃える。側板が壁板に付く下端はそれより浅い（side_below_h）
 //       tilt は部屋の角の天井近くに付けて部屋全体を見る想定で 45°（Valve/HTC の推奨は下向き 30〜45°）
 // 使用ネジ: 1/4"-20 カメラ用ネジ（頭 φ12 x 3.5、頭の下 10.5、ネジ部 5、マイナス溝）x1。寸法は販売ページの図から
 // 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側でツメでつないで横に並べる。付属のビス 4.3x16mm で留める）
@@ -38,7 +39,7 @@
 //   切り欠きを上からかぶせてつなぎ、クギで留める 3. 台を被せ（ツメが受けに嵌る）、前からビスで止め具に留めてキャップを付ける
 //   4. ベースステーションを載せて、下からネジで留める。ネジの軸は斜め下の壁のほうへ向くので、
 //      コインか短いドライバー（全長 80mm 程度まで。tilt 45°、pan 45° で約 100mm 先が壁）で回す。
-//      先に本体を台に留めてから壁に掛ける順は、右の止め具のビスを締めるドライバーの軸（80mm 超）が
+//      先に本体を台に留めてから壁に掛ける順は、右の止め具のビスを締めるドライバーの軸（70mm 超）が
 //      本体の上の角に当たるので向かない
 //
 // ネジ長の計算: 頭の凹みの深さをネジ長から決め、ねじ込み量を engage_target（5.5mm）にする。ネジ部が先端の
@@ -96,8 +97,8 @@ lip_h = 3;                 // 止めの高さ（棚の上面から。前面カ�
 lip_t = 3;                 // 止めの厚さ
 lip_gap = 0.5;             // 本体の下端と止めのすき間
 side_t = 5;                // 側板の厚さ
-below_h = 40;              // 壁板の、棚の上面の延長線より下の高さ
-above_h = 30;              // 壁板の、棚の上面の延長線より上の高さ
+above_h = 14;              // 壁板の、棚の上面の延長線より上の高さ（壁板の下端は棚の一番低いところに揃える）
+side_below_h = 40;         // 側板が壁板に付く下端の、棚の上面の延長線からの深さ（深くすると下から回すドライバーに当たる）
 bolt_clearance = 0.5;      // ボルト穴のクリアランス
 // ネジ: 1/4"-20 のカメラ用ネジ（頭が丸く低い、マイナス溝か六角穴）。頭は丸い凹みに入り、下から回す。
 // 既定値はサムコスのカメラ固定ネジ（ステンレス、ギザギザの丸頭にマイナス溝）の販売ページの図から:
@@ -172,7 +173,14 @@ wall_cx = (min(side_wall_x) + max(side_wall_x) + side_t) / 2;
 wall_w = max(max(side_wall_x) + side_t - min(side_wall_x), anchor_span);
 wall_x0 = wall_cx - wall_w / 2;
 wall_x1 = wall_cx + wall_w / 2;
-wall_bottom_z = min(side_wall_top) - below_h;
+// 壁板の下端 = 棚の一番低いところ（棚板の下面の外形の頂点の最低点。前は円弧を 2° ごとに見る）
+shelf_r = bs2_front_arc()[1] + shelf_margin;
+shelf_bottom_pts = concat(
+    [for (a = [0:2:358]) let(p = [shelf_r * sin(a), bs2_front_arc()[0] - shelf_r * cos(a)])
+        if (abs(p[0]) <= shelf_w / 2 && p[1] <= back_y) p],
+    [[-shelf_w / 2, back_y], [shelf_w / 2, back_y]]);
+shelf_low_z = min([for (p = shelf_bottom_pts) to_world([p[0], p[1], -shelf_t])[2]]);
+wall_bottom_z = shelf_low_z;
 wall_top_z = max(side_wall_top) + above_h;
 
 head_pocket_d = head_d + head_clearance;
@@ -283,7 +291,7 @@ module wall_mount() {
             for (i = [0, 1])
                 hull() {
                     in_bs_frame() shelf_slab(side_x0s[i], side_t);
-                    wall_slab(side_wall_x[i], side_t, wall_bottom_z, side_wall_top[i]);
+                    wall_slab(side_wall_x[i], side_t, max(wall_bottom_z, side_wall_top[i] - side_below_h), side_wall_top[i]);
                 }
         }
         // ボルト穴（貫通）とボルト頭ポケット（下面から）
