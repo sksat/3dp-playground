@@ -3,7 +3,7 @@
     "parameterSets": {
         "組み立て": {
             "explode": "0",
-            "tilt": "45",
+            "tilt": "40",
             "pan": "45",
             "roll": "0",
             "plug_angle": "0",
@@ -43,9 +43,9 @@
             "show_wall": "true",
             "print_orientation": "false"
         },
-        "組み立て（tilt 40°）": {
+        "組み立て（tilt 45°）": {
             "explode": "0",
-            "tilt": "40",
+            "tilt": "45",
             "pan": "45",
             "roll": "0",
             "plug_angle": "0",
@@ -59,7 +59,7 @@
         },
         "分解図": {
             "explode": "40",
-            "tilt": "45",
+            "tilt": "40",
             "pan": "45",
             "roll": "0",
             "plug_angle": "0",
@@ -73,7 +73,7 @@
         },
         "印刷用": {
             "explode": "0",
-            "tilt": "45",
+            "tilt": "40",
             "pan": "45",
             "roll": "0",
             "plug_angle": "0",
@@ -87,7 +87,7 @@
         },
         "左右の傾き（roll）": {
             "explode": "0",
-            "tilt": "45",
+            "tilt": "40",
             "pan": "0",
             "roll": "20",
             "plug_angle": "340",

@@ -4,9 +4,9 @@
 #   make fcstd  座標系を steamvr_base_station.scad に揃えた models/base_station.FCStd
 #   make sc     同じく SolidCraft デザイン models/base_station.sc
 #   make slice  壁掛け台（examples/bs2_wall_mount.scad）を OrcaSlicer の CLI でスライス
-#               → models/slice/bs2_wall_mount_t45.gcode.3mf（下向きの角度は TILT=30 などで変えられ、名前の数字も変わる）
+#               → models/slice/bs2_wall_mount_t40.gcode.3mf（下向きの角度は TILT=30 などで変えられ、名前の数字も変わる）
 #               スライス後に機種と可動範囲を検査し、通らなければ失敗する（ファイルは REFUSED.gcode.3mf に改名）
-#               印刷は ../tools/print.sh models/slice/bs2_wall_mount_t45.gcode.3mf（送る前にもう一度検査する）
+#               印刷は ../tools/print.sh models/slice/bs2_wall_mount_t40.gcode.3mf（送る前にもう一度検査する）
 #               プリンター・設定・フィラメントは MACHINE / PROCESS / FILAMENT / BED で変えられる
 #   make asm    ベースステーション + 電源プラグ（L 字）の SolidCraft アセンブリ
 #               models/bs2_power_htc.sc（HTC 純正）と models/bs2_power_valve.sc（Valve 純正）
@@ -49,7 +49,7 @@ WALL_MOUNT := examples/bs2_wall_mount.scad
 WALL_MOUNT_DEPS := $(WALL_MOUNT) examples/bs2_wall_mount.json steamvr_base_station.scad ../hikari_pbst2/hikari_pbst2.scad
 export MACHINE PROCESS FILAMENT BED SUPPORT BED_CENTER BBL_PROFILES ORCA
 
-TILT ?= 45
+TILT ?= 40
 
 models/bs2_wall_mount_t%.stl: $(WALL_MOUNT_DEPS)
 	mkdir -p models

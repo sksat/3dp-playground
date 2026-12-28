@@ -85,20 +85,20 @@ bs2_power_plug_htc(head_len = 18);                // 寸法を個別に変える
 `plug_type` でプラグの種類を選ぶ。Valve 版のときは下向きのプラグを逃がす切り欠きを入れる。HTC 版のケーブルは置き台の後端より後ろを通るので不要）
 
 例: [examples/bs2_wall_mount.scad](examples/bs2_wall_mount.scad)（壁掛け台。石膏ボードの壁に光 PBST-2（石膏クギで留める止め具、[hikari_pbst2](../hikari_pbst2/)）2 個で付け、
-底面インサートに下から 1/4"-20 のカメラ用ネジ（頭が丸く低いもの）で固定して `tilt`（既定 45°）だけ下に、`pan`（既定 45°、±45°）だけ横に向け、`roll`（既定 0°、±45°）だけ左右に傾ける。側板は棚の側面の全長に沿い、壁へはまっすぐ延ばすので、横に向けても壁からの出幅は小さい。背面と壁の間は中央が抜けていて、電源ケーブルを下に垂らせる（ケーブルは本体の背面まである棚板の後端に沿って曲がる）。棚の前端と左右には、ボルトを締める前に本体が滑り落ちないよう高さ 3 mm の止めがある。`explode` を上げると分解図になる（プリセット「分解図」）。
+底面インサートに下から 1/4"-20 のカメラ用ネジ（頭が丸く低いもの）で固定して `tilt`（既定 40°）だけ下に、`pan`（既定 45°、±45°）だけ横に向け、`roll`（既定 0°、±45°）だけ左右に傾ける。側板は棚の側面の全長に沿い、壁へはまっすぐ延ばすので、横に向けても壁からの出幅は小さい。背面と壁の間は中央が抜けていて、電源ケーブルを下に垂らせる（ケーブルは本体の背面まである棚板の後端に沿って曲がる）。棚の前端と左右には、ボルトを締める前に本体が滑り落ちないよう高さ 3 mm の止めがある。`explode` を上げると分解図になる（プリセット「分解図」）。
 本体は止めに囲まれて回せないので、ネジは下からコインか短いドライバーで回す。既定のネジ寸法（`head_d` 12、`head_h` 3.5、`bolt_len` 10.5、ネジ部 `thread_len` 5）は販売ページの図から取ったサムコスのカメラ固定ネジのもので、現物で確認する。頭の凹みの深さはネジ長から決まり、ねじ込み量は `engage_target`（5.5 mm）、ネジ部が先端だけのネジではネジ部より 0.2 mm 短くする（ネジのない軸をインサートに入れない）。
 止め具 2 個はツメでつないで横に並べ、壁板の裏の 1 つのポケット（`pbst2_pocket_row_keyed`）に埋めて、前からビスで留める。ポケットには外に出ているツメの受けがあり、台をかぶせると位置と向きが止め具で決まる。壁に当たる面を下にして印刷する（`print_orientation = true`）
-tilt はプリセット「組み立て」（45°）と「組み立て（tilt 30° / 35° / 40°）」で切り替えて見られる。
+tilt はプリセット「組み立て」（40°）と「組み立て（tilt 30° / 35° / 45°）」で切り替えて見られる。
 
-例: [examples/bs2_room_coverage.scad](examples/bs2_room_coverage.scad)（照射範囲の比較。部屋の対角の 2 隅の天井近くに壁掛け台で付けたときの視野（公称 横 160° x 縦 115°、方位・仰角の箱で近似）を、`tilt_1`〜`tilt_4` の部屋を並べて比べる。
-プレイ空間の水平な断面（床近く・腰・頭）を、2 台の視野の端からの余裕で塗り分け、余裕 10° 以上で 2 台から見える割合と、余裕の最小値を書く。
-4 x 3.5 m の部屋（本体の高さ 2.2 m、プレイ空間は壁から 0.5 m 内側）では、どの tilt でもプレイ空間の全体が 2 台から見え、余裕の最小値は 30° で 11.9°、35° で 16.9°、40° で 18.9°、45° で 13.9°。
-30° は台の真下の床近く、45° は頭の高さで余裕が減る。部屋の寸法、本体の高さ、プレイ空間はパラメータで変えられる）
+例: [examples/bs2_room_coverage.scad](examples/bs2_room_coverage.scad)（照射範囲の比較。部屋の角の天井近くに壁掛け台で 1 台付けたときの視野（公称 横 160° x 縦 115°、方位・仰角の箱で近似）を、`tilt_1`〜`tilt_4` の部屋を並べて比べる。
+視野が届く床と本体を付けた 2 枚の壁を塗り分け、視野は端から 0° / 10° / 20° 内側の立体を入れ子にして内側ほど濃く描く。床に当たる割合、プレイ空間が視野に入る割合、視野の端からの余裕の最小値を書く。
+4 x 3.5 m の部屋（本体の高さ 2.2 m、プレイ空間は壁から 0.3 m 内側）では、どの tilt でもプレイ空間の全体が視野に入り、余裕の最小値は 30° で 4.5°、35° で 9.5°、40° で 14.5°、45° で 13.8°。
+`part` で部品ごとに STL を書き出せるので、SolidCraft に読み込んで色を付けて見られる。部屋の寸法、本体の高さ、プレイ空間はパラメータで変えられる）
 
 ### 壁掛け台のスライスと印刷
 
 ```bash
-make -C steamvr_base_station slice           # models/slice/bs2_wall_mount_t45.gcode.3mf
+make -C steamvr_base_station slice           # models/slice/bs2_wall_mount_t40.gcode.3mf
 make -C steamvr_base_station slice TILT=35   # 下向きの角度を変える（models/slice/bs2_wall_mount_t35.gcode.3mf）
 ```
 
@@ -117,8 +117,8 @@ make -C steamvr_base_station slice FILAMENT="Bambu PETG HF @BBL A1M" PROCESS="0.
 steamvr_base_station/ で実行し、まず `--dry-run` で内容を確認する。
 
 ```bash
-../tools/print.sh models/slice/bs2_wall_mount_t45.gcode.3mf --ams-map 0 --dry-run
-../tools/print.sh models/slice/bs2_wall_mount_t45.gcode.3mf --ams-map 0 --confirm
+../tools/print.sh models/slice/bs2_wall_mount_t40.gcode.3mf --ams-map 0 --dry-run
+../tools/print.sh models/slice/bs2_wall_mount_t40.gcode.3mf --ams-map 0 --confirm
 ```
 
 ## FreeCAD / SolidCraft
