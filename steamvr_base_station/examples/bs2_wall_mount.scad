@@ -30,7 +30,8 @@
 //   ポケットの周りにも壁板の厚さのままの縁を pocket_rim（6mm）残す
 //   止め具 2 個はツメでつないで横に並べ（中心間隔 25.4mm、ツメが部屋から見て左と上に来る向き）、1 つのポケット
 //   （pbst2_pocket_row_keyed）に埋める。外に出ているツメ 3 つ（左右の止め具の上と、左の止め具の左）に受けがあり、
-//   台をかぶせるとツメが嵌って、台の位置と向きが止め具で決まる。別々に留めた止め具では互いの位置が合わないので、
+//   台をかぶせるとツメが嵌って、台の位置と向きが止め具で決まる。台の重さは上のツメの受けに掛かるので、
+//   ポケットの下側は pocket_bottom_gap（2mm）広げてかぶせやすくしてある。別々に留めた止め具では互いの位置が合わないので、
 //   受けで位置を決めるにはつなぐ必要がある。切り欠きに差すツメ（pbst2_tab）は止め具より先に壁に当てる部品にしか
 //   使えないので、後からかぶせるこの台には付けない
 //
@@ -117,6 +118,7 @@ min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最�
 
 /* [止め具] */
 pocket_rim = 6;            // ポケットの周りに残す、壁板の厚さのままの縁の幅（上と左右）
+pocket_bottom_gap = 2;     // ポケットの下側だけ広げるすき間。台は上のツメに掛かるので下は位置決めに使わず、かぶせやすくする
 wall_corner_r = 6;         // 壁板を正面から見た 4 隅の丸み（ポケットの周りの縁と同じ）
 wall_edge_r = 2;           // 壁板の前面の外周の稜の丸み（背面は壁に当たるので角のまま）
 front_t = 7;               // ポケットの手前の厚さ（ビス 16mm - 止め具にかける長さ）
@@ -322,6 +324,12 @@ module wall_mount() {
         }
         // 止め具: 裏面からポケット、手前にビスの通し穴
         at_anchor(1) pbst2_pocket_row_keyed(n = 2, clearance = pocket_clearance, join_play = join_play);
+        // ポケットの下側を pocket_bottom_gap 広げる（止め具のローカル +Y = 下）
+        if (pocket_bottom_gap > 0) at_anchor(1) {
+            hw = pbst2_size()[0] / 2 + pocket_clearance;
+            translate([-hw, 0, -0.1])
+                cube([anchor_pitch + join_play + hw * 2, hw + pocket_bottom_gap, pbst2_height() + 0.3]);
+        }
         at_anchors() pbst2_screw_hole(board_t = front_t, z0 = pbst2_height(), d = screw_hole_d);
     }
 }
