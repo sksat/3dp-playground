@@ -18,8 +18,8 @@
 //   薄く表示する。床に当たる割合、プレイ空間が視野に入る割合、プレイ空間での視野の端からの
 //   余裕の最小値を sample_step 間隔の点で数えて echo し、部屋の手前に書く
 //
-// SolidCraft で見る: part で部品を 1 つずつ STL に書き出し（lit, unlit, volume, station, frame, label）、
-//   file.insert_mesh で読み込んで部品ごとに色を付ける（volume は半透明に）
+// SolidCraft で見る: part で部品を 1 つずつ STL に書き出し（lit, unlit, volume, volume_10, volume_20, station,
+//   frame, label）、file.insert_mesh で読み込んで部品ごとに色を付ける（volume は内側ほど濃い半透明に）
 //   openscad -D 'part="lit"' -o models/room_coverage/lit.stl bs2_room_coverage.scad
 //
 // ビルド（画像）:
@@ -55,7 +55,7 @@ play_z1 = 2100;            // プレイ空間の上端（手を上げた高さ�
 show_volume = false;       // 視野を部屋で切った立体を半透明で表示
 show_blind = true;         // プレイ空間のうち視野に入らない所を赤で表示
 label_font = "Noto Sans CJK JP";
-part = "all";              // [all, lit, unlit, blind, volume, station, frame, label] 1 つだけ出力する（SolidCraft などで色分けして表示するため）
+part = "all";              // [all, lit, unlit, blind, volume, volume_10, volume_20, station, frame, label] 1 つだけ出力する（SolidCraft などで色分けして表示するため）
 sample_step = 200;         // 割合を数える点の間隔
 
 // =============================================================================
@@ -100,12 +100,15 @@ function coverage(t) = [pct(floor_pts, t), pct(play_pts, t), min([for (p = play_
 // =============================================================================
 // モジュール
 // =============================================================================
-// 視野（本体の座標）: 頂点を本体の中心に置き、方位・仰角の格子で遠い面を作る
-module fov_local() {
+// 視野（本体の座標）: 頂点を本体の中心に置き、方位・仰角の格子で遠い面を作る。
+// shrink: 視野の端から内側へ狭める角度（中心ほど濃く見せる入れ子の立体に使う）
+module fov_local(shrink = 0) {
+    h = fov_h - shrink * 2;
+    v = fov_v - shrink * 2;
     na = 16; ne = 12;
     dir = function(a, e) [sin(a) * cos(e), -cos(a) * cos(e), sin(e)];
     far = [for (i = [0:na], j = [0:ne])
-        center_local + fov_range * dir(-fov_h / 2 + fov_h * i / na, -fov_v / 2 + fov_v * j / ne)];
+        center_local + fov_range * dir(-h / 2 + h * i / na, -v / 2 + v * j / ne)];
     idx = function(i, j) 1 + i * (ne + 1) + j;
     polyhedron(
         points = concat([center_local], far),
@@ -121,7 +124,7 @@ module at_station(t) {
     translate(station_pos(t)) rotate([0, 0, pan]) rotate([t, 0, 0]) children();
 }
 
-module fov(t) at_station(t) fov_local();
+module fov(t, shrink = 0) at_station(t) fov_local(shrink);
 
 module room_box() cube([room_w, room_d, room_h]);
 
@@ -153,7 +156,10 @@ module room(t) {
     if (show("lit")) color("gold") intersection() { surfaces(); fov(t); }
     if (show("unlit")) color("gainsboro") difference() { surfaces(); fov(t); }
     if (show_blind && show("blind")) color("red", 0.5) difference() { play_box(); fov(t); }
-    if ((show_volume && part == "all") || part == "volume") color("yellow", 0.18) intersection() { room_box(); fov(t); }
+    // 視野の立体: 端から 0° / 10° / 20° 内側の 3 つを入れ子にし、内側ほど濃く（光の束の芯と縁）
+    if ((show_volume && part == "all") || part == "volume") color("yellow", 0.08) intersection() { room_box(); fov(t); }
+    if ((show_volume && part == "all") || part == "volume_10") color("gold", 0.12) intersection() { room_box(); fov(t, 10); }
+    if ((show_volume && part == "all") || part == "volume_20") color("orange", 0.18) intersection() { room_box(); fov(t, 20); }
     cv = coverage(t);
     echo(tilt = t, floor_pct = cv[0], play_pct = cv[1], min_margin_deg = cv[2]);
     if (show("label")) color("black") translate([0, -500, 0])
