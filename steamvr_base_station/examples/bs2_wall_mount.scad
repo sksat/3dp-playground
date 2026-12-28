@@ -3,12 +3,12 @@
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向け、
 // roll だけ左右に傾ける
 //
-// 外形: 93.7mm x 105.1mm x 124.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
+// 外形: 86.6mm x 105.1mm x 124.5mm（幅 x 壁からの出幅 x 高さ、既定の tilt = 45°、pan = 45°、roll = 0° のとき）
 //       pan = 0° で 81.8mm x 74.2mm x 90.7mm。pan < 0（ジャックの側が壁から遠い向き）は +X 側の側板が
 //       外へ逃げるので広い（pan = -45° で 144.9mm x 105.1mm x 168.1mm）
 //       tilt は部屋の角の天井近くに付けて部屋全体を見る想定で 45°（Valve/HTC の推奨は下向き 30〜45°）
 // 使用ネジ: 1/4"-20 カメラ用ネジ（頭 φ12 x 3.5、頭の下 10.5、ネジ部 5、マイナス溝）x1。寸法は販売ページの図から
-// 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側。付属のビス 4.3x16mm で留める）
+// 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側でツメでつないで横に並べる。付属のビス 4.3x16mm で留める）
 // 依存: steamvr_base_station.scad, hikari_pbst2.scad
 //       フィットチェック用モデル: vendor/IndexHardware（tools/setup_vendor.sh）
 //
@@ -23,14 +23,19 @@
 //
 // 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 12mm、2 辺にツメ）を埋めるポケットを掘る。
 //   ポケットの手前は front_t（5mm）で、ビス 16mm のうち 11mm が止め具にかかる。
-//   止め具は手で壁に留めるので、ポケットは片側 pocket_clearance だけ大きくし、ツメがどの向きでも入る正方形（30.2mm）にする
+//   止め具 2 個はツメでつないで横に並べ（中心間隔 25.4mm、ツメが部屋から見て右と下に来る向き）、1 つのポケット
+//   （pbst2_pocket_row_keyed）に埋める。外に出ているツメ 3 つ（左右の止め具の下と、右の止め具の右）に受けがあり、
+//   台をかぶせるとツメが嵌って、台の位置と向きが止め具で決まる。別々に留めた止め具では互いの位置が合わないので、
+//   受けで位置を決めるにはつなぐ必要がある。切り欠きに差すツメ（pbst2_tab）は止め具より先に壁に当てる部品にしか
+//   使えないので、後からかぶせるこの台には付けない
 //
 // 荷重: ベースステーション本体は約 270g（重心は壁から約 60mm 前）。
 //   モーメントで壁板の上が壁から離れようとし、下が壁に押し付けられるので、止め具は上側に置く。
 //   PBST-2 の耐荷重は、石膏ボードに 4 個使用時の総耐荷重 約 20kg（販売店の商品説明）
 //
-// 取り付け: 1. 台の止め具の穴から壁に位置を写す（台を壁に当てて穴に鉛筆を通す）
-//   2. 止め具の中心を印に合わせ、石膏クギで壁に留める 3. 台を被せ、前からビスで止め具に留めてキャップを付ける
+// 取り付け: 1. 台の左の止め具の穴から壁に位置を写す（台を壁に当てて穴に鉛筆を通す）
+//   2. 左の止め具をツメが右と下に来る向きで印に合わせ、石膏クギで留める。右の止め具は左の止め具の右のツメに
+//   切り欠きを上からかぶせてつなぎ、クギで留める 3. 台を被せ（ツメが受けに嵌る）、前からビスで止め具に留めてキャップを付ける
 //   4. ベースステーションを載せて、下からネジで留める。ネジの軸は斜め下の壁のほうへ向くので、
 //      コインか短いドライバー（全長 80mm 程度まで。tilt 45°、pan 45° で約 100mm 先が壁）で回す。
 //      先に本体を台に留めてから壁に掛ける順は、右の止め具のビスを締めるドライバーの軸（80mm 超）が
@@ -46,7 +51,7 @@
 //   棚板の後端の面は印刷時に下を向くので、45° 以内になるよう上端を前に下げてある（shelf_back_bevel）。
 //   残る 45° 超えの面は、前端の止めの内側（高さ 3mm）とボルト穴・切り欠きの天井だけ。
 //   roll を付けると棚の下面が傾き、roll 20° で約 800mm² が 62° のオーバーハングになる（サポートが要る）
-//   止め具のポケットは下向きに開く（天井は 30.2mm 角のブリッジ）
+//   止め具のポケットは下向きに開く（天井は約 51 x 26mm のブリッジ）
 //   tilt 45° のツリーサポートは棚の前端（止めの内側）と左の側面の 2 か所、約 6.3g。止め具のポケットと
 //   ボルト穴にはサポートブロッカー（print_support_blockers）で立てさせない
 //
@@ -106,10 +111,10 @@ engage_target = 5.5;       // インサートへのねじ込み量の目標（�
 min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最小
 
 /* [止め具] */
-anchor_x = 22;             // 止め具の中心から壁板の左右中央まで
 anchor_from_top = 17;      // 壁板の上端から止め具の中心まで
 front_t = 5;               // ポケットの手前の厚さ（ビス 16mm - 止め具にかける長さ）
-pocket_clearance = 0.5;    // ポケットの片側のすき間（止め具の位置の誤差を見込む）
+pocket_clearance = 0.2;    // ポケットの止め具本体の周りの片側のすき間（受けで位置が決まるので小さい）
+join_play = 0.3;           // 止め具のつなぎ目の遊びの見込み（右の止め具の受けのすき間に足す。推定）
 screw_hole_d = 5;          // ビスの通し穴（パンチングボードの 5mm 穴に合わせる。ワッシャー・キャップ用）
 
 // =============================================================================
@@ -159,8 +164,10 @@ side_wall_x = [
 side_wall_top = [for (xw = side_wall_x)
     min([for (x = [xw, xw + side_t], y = [wall_y, wall_y + wall_t]) shelf_plane_z(x, y)])];
 
-// 壁板の幅: 側板の範囲と、止め具 2 個（ポケットの外に 3mm の縁）が収まる幅の広い方
-anchor_span = anchor_x * 2 + pbst2_pocket_w(pocket_clearance) + 3 * 2;
+// 壁板の幅: 側板の範囲と、つないだ止め具 2 個（右のツメの受けまで、ポケットの外に 3mm の縁）が収まる幅の広い方。
+// ポケットは右のツメの受けの分だけ右に長いが、止め具の組を壁板の中央に置くので、左右とも右側の長さで見込む
+anchor_pitch = pbst2_join_pitch();
+anchor_span = (anchor_pitch / 2 + pbst2_size()[0] / 2 + pbst2_tab()[1] + 0.1 + join_play + 3) * 2;
 wall_cx = (min(side_wall_x) + max(side_wall_x) + side_t) / 2;
 wall_w = max(max(side_wall_x) + side_t - min(side_wall_x), anchor_span);
 wall_x0 = wall_cx - wall_w / 2;
@@ -182,8 +189,8 @@ assert(bolt_seat >= min_seat, "ネジが短すぎる: 頭の座面の下の棚�
 assert(head_pocket_h >= 0, "ネジが長すぎる: 棚板より厚い座面が要る");
 assert(bolt_engage >= 4 && bolt_engage < bs2_insert_len() - 0.5, "ねじ込み量が範囲外（ネジ長を見直す）");
 
-// 止め具の位置 [x, z]（壁の表面上）
-anchors = [for (sx = [-1, 1]) [wall_cx + sx * anchor_x, wall_top_z - anchor_from_top]];
+// 止め具の位置 [x, z]（壁の表面上）。左、右の順（ポケットは左の止め具を原点に +X へ並べる）
+anchors = [for (sx = [-1, 1]) [wall_cx + sx * anchor_pitch / 2, wall_top_z - anchor_from_top]];
 
 echo(shelf_back_y = shelf_back_y, wall_y = wall_y, wall_x = [wall_x0, wall_x1], wall_bottom_z = wall_bottom_z, wall_top_z = wall_top_z,
      anchors = anchors, screw_engagement = pbst2_screw_engagement(front_t));
@@ -287,20 +294,21 @@ module wall_mount() {
                 cylinder(d = head_pocket_d, h = head_pocket_h + 0.1, $fn = 48);
         }
         // 止め具: 裏面からポケット、手前にビスの通し穴
-        at_anchors() {
-            pbst2_pocket(clearance = pocket_clearance);
-            pbst2_screw_hole(board_t = front_t, z0 = pbst2_height(), d = screw_hole_d);
-        }
+        at_anchor(0) pbst2_pocket_row_keyed(n = 2, clearance = pocket_clearance, join_play = join_play);
+        at_anchors() pbst2_screw_hole(board_t = front_t, z0 = pbst2_height(), d = screw_hole_d);
     }
 }
 
 // 止め具の位置に子要素を配置（hikari_pbst2.scad の座標系: Z = 0 が壁の表面、+Z が部屋側）
 // rotate([90,0,0]) で +Z が -Y（部屋側）になる
+// 止め具のローカル +X = 世界 +X（部屋から見て右）、+Y = 上なので、ツメ（+X と -Y）は右と下に来る
+module at_anchor(i) {
+    translate([anchors[i][0], wall_back_y, anchors[i][1]])
+        rotate([90, 0, 0])
+            children();
+}
 module at_anchors() {
-    for (a = anchors)
-        translate([a[0], wall_back_y, a[1]])
-            rotate([90, 0, 0])
-                children();
+    for (i = [0:len(anchors) - 1]) at_anchor(i) children();
 }
 
 // フィットチェック用の止め具とビス。screw_out: ビスを手前に離す距離（分解図）
@@ -331,10 +339,10 @@ if (print_orientation) {
     // 壁に当たる面（Y = wall_back_y）を Z = 0 に
     rotate([-90, 0, 0]) translate([0, -wall_back_y, 0])
         if (print_support_blockers) {
-            // ポケットの天井は 30.2mm 角のブリッジで刷れるので、中にサポートを立てさせない
-            at_anchors() {
-                w = pbst2_pocket_w(pocket_clearance) + 1;
-                translate([-w / 2, -w / 2, 0]) cube([w, w, pbst2_height() + 0.2]);
+            // ポケットの天井は短い辺 26mm 程度のブリッジで刷れるので、中にサポートを立てさせない
+            at_anchor(0) {
+                hw = pbst2_size()[0] / 2 + 3;
+                translate([-hw, -hw, 0]) cube([anchor_pitch + hw * 2, hw * 2, pbst2_height() + 0.2]);
             }
             // ボルト穴と頭ポケット: 印刷時は穴の軸が傾くだけで天井は小さいので、サポートは要らない。
             // 中に残るとボルトの頭が入らなくなる
