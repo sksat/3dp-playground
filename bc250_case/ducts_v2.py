@@ -40,7 +40,10 @@ P = dict(
     # walls (2026-12-29). Next to the flange the duct is now a round neck (r 66: the fan's opening, r 58, rounded off
     # short of the corner holes at r 74 less a driver's 3.5 mm), until the duct's own walls have moved inside the
     # holes' lines; the corners behind the flange are outside the duct, open for the screws and a driver.
-    fan_hole=4.4, neck_r=66.0, neck_t=1.6,
+    fan_hole=4.4,
+    # funnel corner chamfers: inner plane at |dx| + |dz| = 97.5 about the fan's axis (r 68.9 square to it: the opening
+    # is r 58, the corner holes' lines r 74.2 less 3.5 for a driver and the wall)
+    chamfer_d=97.5, chamfer_t=1.6,
     fan_open=116.0,
     fan_zc=64.5,           # the end fan's centre height (the fins' middle)
     flange_t=3.0,
@@ -68,16 +71,21 @@ def rounded_rect(x, y0, y1, z0, z1, r):
     return Part.Wire(e)
 
 
-def _neck(part, centre, axis, length, envelope):
-    """Re-shapes part next to a flange: within length of the flange (centre on its inner face, axis away from the fan)
-    everything outside a neck_r cylinder goes, and a neck_t shell on it, kept inside envelope (the duct's outer shape),
-    takes its place as the wall."""
-    c, a = V(*centre), V(*axis)
-    r, t = P["neck_r"], P["neck_t"]
-    inner = Part.makeCylinder(r, length + 0.02, c - a * 0.01, a)
-    outer = Part.makeCylinder(r + t, length, c, a)
-    slab = Part.makeCylinder(400.0, length, c, a)
-    return part.cut(slab.cut(outer)).fuse(outer.cut(inner).common(envelope))
+def _chamfer(part, centre_xz, signs, y_lo, y_hi, envelope):
+    """One 45 deg corner chamfer of the funnel (Y from y_lo to y_hi): everything beyond the chamfer's inner plane
+    (|dx| + |dz| = chamfer_d about the fan's axis, in that corner) goes and a wall of chamfer_t on the plane, kept
+    inside envelope, takes its place. Returns the part and the region to take off the lid as well."""
+    cx, cz = centre_xz
+    sx, sz = signs
+    d, t = P["chamfer_d"], P["chamfer_t"] * 2 ** 0.5
+    def beyond(dd):   # the corner side of the plane sx*dx + sz*dz = dd, as a prism along Y
+        far = 300.0
+        pts = [(cx + sx * dd, cz), (cx + sx * (dd + far), cz), (cx + sx * (dd + far), cz + sz * (dd + far)),
+               (cx, cz + sz * (dd + far)), (cx, cz + sz * dd)]
+        f = Part.Face(Part.makePolygon([V(x, y_lo, z) for x, z in pts + [pts[0]]]))
+        return f.extrude(V(0, y_hi - y_lo, 0))
+    inner_side, outer_side = beyond(d), beyond(d + t)
+    return part.cut(inner_side).fuse(inner_side.cut(outer_side).common(envelope)), inner_side
 
 
 def smooth(t):
@@ -110,15 +118,21 @@ def exhaust_duct():
     # straight part: three walls (heatsink side and top and bottom); the board is the fourth
     straight = Part.makeBox(xb - xa, y1 + w - y0, z1 - z0 + 2 * w, V(xa, y0, z0 - w)).cut(
         Part.makeBox(xb - xa + 2, y1 - y0 + 1, z1 - z0, V(xa - 1, y0 - 1, z0)))
-    # widening part: a closed ring from the fin outlet onto the fan
+    # widening part: a closed ring from the fin outlet onto the fan's round opening (r 58). The sections round off
+    # as they grow, reaching a circle at the flange: the fan only draws through that circle, and the flange's corners,
+    # where the fan's screws go in from this side, stay outside the duct all the way (their lines, with a driver's
+    # 3.5 mm and the wall, clear every section)
     n = P["sections"]
+    ro = P["fan_open"] / 2
+    ey0, ey1, ez0, ez1 = yc - ro, yc + ro, P["fan_zc"] - ro, P["fan_zc"] + ro
     def section(k, grow, dx=0.0):
         t = k / (n - 1)
         u = smooth(t)
         x = xb + (xf - xb) * t + dx
-        r = P["r_in"][0] + (P["r_in"][1] - P["r_in"][0]) * u + grow
-        return rounded_rect(x, y0 + (fy0 - y0) * u - grow, y1 + (fy1 - y1) * u + grow,
-                            z0 + (fz0 - z0) * u - grow, z1 + (fz1 - z1) * u + grow, r)
+        ya, yb_, za, zb = y0 + (ey0 - y0) * u, y1 + (ey1 - y1) * u, z0 + (ez0 - z0) * u, z1 + (ez1 - z1) * u
+        half = min(yb_ - ya, zb - za) / 2
+        r = P["r_in"][0] + (half - P["r_in"][0]) * smooth(min(1.0, u / 0.6)) + grow
+        return rounded_rect(x, ya - grow, yb_ + grow, za - grow, zb + grow, r)
     outer = Part.makeLoft([section(k, w) for k in range(n)], True, False)
     inner = Part.makeLoft([section(0, 0.0, -0.01)] + [section(k, 0.0) for k in range(1, n - 1)] + [section(n - 1, 0.0, 0.01)], True, False)
     widen = outer.cut(inner)
@@ -135,10 +149,7 @@ def exhaust_duct():
         tab = Part.Face(Part.makePolygon([V(x, y, hz) for x, y in shape_pts + [shape_pts[0]]])).extrude(V(0, 0, P["tab_t"]))
         tabs.append(tab.cut(Part.makeCylinder(P["tab_hole"] / 2, P["tab_t"] + 2, V(hx, hy, hz - 1))))
     tabs = Part.makeCompound(tabs).cut(inner)
-    duct = straight.fuse([widen, flange, tabs])
-    # the round neck runs 35 mm from the flange: by then the widening part is narrower than the corner holes' lines
-    # (with a driver's 3.5 mm) on both sides
-    duct = _neck(duct, (xf - t, yc, P["fan_zc"]), (-1, 0, 0), 35.0, outer).removeSplitter()
+    duct = straight.fuse([widen, flange, tabs]).removeSplitter()
     jx0, jx1, jz = P["j4003"]
     duct = duct.cut(Part.makeBox(jx1 - jx0, 14.0, 30.0, V(jx0, -2.0, jz)))         # clear of the 2x8 header
     return duct
@@ -171,8 +182,8 @@ PI = dict(
     tpm=(14.0, 34.0, 10.6, 115.0, 122.0),                  # 2x7 TPM header on the board: X0, X1, Ymax, Z0, Z1
     fan_xc=60.5, flange_t=3.0,
     pins=((35.0, 20.0), (80.0, 60.0)), pin_d=4.0, pin_hole_d=4.3,   # floor pins into the bottom plate
-    boss_d=8.0, boss_at=(0.75, 0.5),  # lid bosses outside each wall, this far along its S-curve (left: off the fan's
-                                      # corner screws' line at X 8)
+    boss_d=8.0, boss_at=(None, 0.5),  # lid bosses: the left one on the straight part of its wall, at Y 30 (the S-curve
+                                      # part is chamfered near the top and bottom), the right one halfway along its S
 )
 
 
@@ -223,13 +234,14 @@ def intake_funnel():
     # lid bosses: outside each wall, tangent to it, from the bottom plate's underside to the walls' top
     bosses, lid_holes = [], []
     for edge, frac in zip((left, right), q["boss_at"]):
-        if edge is left:   # the left edge also runs down the connectors' face; place the boss along its S-curve part
-            frac *= len(_s_curve((0, 0), (1, 1))) / len(left_pts)
-        u = edge.FirstParameter + (edge.LastParameter - edge.FirstParameter) * frac
-        pt, tg = edge.valueAt(u), edge.tangentAt(u)
-        n = V(-tg.y, tg.x, 0)
-        if plate_face.isInside(pt + n * 3.0, 0.01, True):
-            n = n * -1
+        if frac is None:   # on the straight part down the connectors' face, outward is -X
+            pt, n = V(q["x_io"], 30.0, 0), V(-1, 0, 0)
+        else:
+            u = edge.FirstParameter + (edge.LastParameter - edge.FirstParameter) * frac
+            pt, tg = edge.valueAt(u), edge.tangentAt(u)
+            n = V(-tg.y, tg.x, 0)
+            if plate_face.isInside(pt + n * 3.0, 0.01, True):
+                n = n * -1
         c = pt + n * (w / 2 + q["boss_d"] / 2 - 0.5)
         bosses.append(Part.makeCylinder(q["boss_d"] / 2, z1 - z0 + tp, V(c.x, c.y, z0 - tp)).cut(
             Part.makeCylinder(P["insert_d"] / 2, P["insert_l"] + 0.5, V(c.x, c.y, z1 - P["insert_l"]))))
@@ -242,12 +254,20 @@ def intake_funnel():
         lid_holes.append(Part.makeCylinder(P["m3_clear"] / 2, tp + 2, V(c.x, c.y, z1 - 1)))
     lid = lid.cut(lid_holes)
     body = body.fuse([flange] + bosses)
-    # the round neck runs 20 mm from the flange (the S-walls are inside the corner holes' lines, with a driver's
-    # 3.5 mm, by then); its shell stays within the funnel's outline, from the bottom plate's underside to the walls'
-    # top, where the lid closes it
+    # the corners next to the flange: 45 deg chamfers, between the fan's opening (r 58) and the corner holes' lines
+    # (r 74, less a driver's 3.5 mm and the wall), from the flange until the S-walls have moved inside them, where the
+    # chamfer narrows to nothing. Near the fan the section is then an octagon round the opening, with no dead corners,
+    # and the flange's corners are outside the funnel, open for the fan's screws from this side. At 45 deg they print
+    # without support standing up.
     env = plate_face.makeOffset2D(w, 0, True, False, False).extrude(V(0, 0, z1 - z0 + tp))
     env.translate(V(0, 0, z0 - tp))
-    body = _neck(body, (xc, y_f, zc), (0, -1, 0), 20.0, env)
+    cut_lid = []
+    for sx in (-1, 1):
+        y_lo = q["y_io_end"] - 1.0 if sx < 0 else 55.0     # the S-walls are inside the chamfer below these
+        for sz in (-1, 1):
+            body, lid_cut = _chamfer(body, (xc, zc), (sx, sz), y_lo, y_f, env)
+            cut_lid.append(lid_cut)
+    lid = lid.cut(cut_lid)
     body = body.cut([Part.makeCylinder(q["pin_hole_d"] / 2, tp + 2, V(x, y, z0 - tp - 1)) for x, y in q["pins"]])
     body = body.removeSplitter()
     x0, x1, ym, tz0, tz1 = q["tpm"]
