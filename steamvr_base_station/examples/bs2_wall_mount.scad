@@ -19,8 +19,8 @@
 //   前面カバーは光学窓なので止めは低くしている（視野の下端にかかるかは未確認）
 //   側板は棚の側面の全長に沿い、壁へはまっすぐ（壁に垂直に）延ばすので、横に向けても腕は短い。
 //   ベースステーションの背面と壁板の間は左右の側板だけで、中央は抜けている。
-//   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす。側板の間の棚板の後端は、
-//   真下に垂れたケーブルが通るよう背面より少し前で終える（roll = 0 に合わせてある）
+//   電源ケーブルは背面のジャックからこの隙間を通って下に垂らす。棚板は本体の背面まであり、ケーブルは
+//   棚板の後端に沿って曲がる（プラグの硬い部分は棚板に当たらない）
 //
 // 壁板: 裏面全体が壁に当たり、裏から止め具（25.4 x 25.4 x 12mm、2 辺にツメ）を埋めるポケットを掘る。
 //   ポケットの手前は front_t（7mm）で、ビス 16mm のうち 9mm が止め具にかかる。止め具 2 個を 1 つのポケットに埋めるので
@@ -112,7 +112,6 @@ thread_len = 5;            // 先端のネジが切ってある長さ（全長�
 head_clearance = 0.6;      // 頭の凹みの直径のクリアランス
 engage_target = 5.5;       // インサートへのねじ込み量の目標（インサート長 7.62mm より短く）
 min_seat = 2.5;            // 頭の座面の下に残す棚板の厚さの最小
-bolt_boss_wall = 4;        // 頭の凹みの周りに残す棚板の幅（棚板の後端を手前で切っても、ネジの周りはこの分だけ後ろへ延ばす）
 
 /* [止め具] */
 pocket_rim = 6;            // ポケットの周りに残す、壁板の厚さのままの縁の幅（上と左右）
@@ -240,16 +239,8 @@ module grown_footprint_2d(m) {
 // 上端は shelf_t * tan(shelf_back_bevel) だけ前に下がる（tilt 30° で 2.1mm。本体の底の後ろの角は丸い）
 shelf_back_bevel = max(0, 45 - tilt);
 
-// 棚板の後端（左右の側板の間）: ブッシュの先から真下に垂れたケーブルが棚板の下面（Z = -shelf_t）を
-// 通る位置より cable_margin 前で終える（両方のプラグの厳しい方）。ジャックの所だけ切り欠くと、
-// 横に向けたとき（pan）切り欠きの角が印刷時に宙に浮く尖りになるので、側板の間を全幅で下げる
-cable_margin = 1;
-function cable_cross_y(type) =
-    let(e = bs2_power_plug_cable_exit(type), j = bs2_power_jack_pos(),
-        // plug_angle = 0 のときのプラグ座標 (x, y, z) → ベースステーション座標 (jx - x, jy + z, jz + y)
-        p = [j[0] - e[0][0], j[1] + e[0][2], j[2] + e[0][1]])
-        p[1] - (p[2] + shelf_t) * tan(tilt) - e[1] / 2;
-shelf_back_y = min(back_y, min([for (t = bs2_power_plug_types()) cable_cross_y(t)]) - cable_margin);
+// 棚板の後端: 本体の背面まで（ネジの頭の凹みの周りにも棚板が残る）。ケーブルは後端に沿って曲がる
+shelf_back_y = back_y;
 
 // 棚板の X 方向の一部（ベースステーション座標、上面 Z = 0 が接地面）。y_end: 後端
 module shelf_slab(x0, w, y_end = back_y) {
@@ -288,13 +279,6 @@ module wall_mount() {
         union() {
             // 棚板
             in_bs_frame() shelf_slab(-shelf_w / 2, shelf_w, shelf_back_y);
-            // ネジの周り: 棚板の後端はケーブルのため手前（shelf_back_y）で切るので、頭の凹みが後端から
-            // はみ出さないよう、ネジの軸のまわりを円く後ろへ延ばす（ケーブルはジャックの位置 x = 16mm 付近を通る）
-            in_bs_frame() intersection() {
-                shelf_slab(-shelf_w / 2, shelf_w);
-                bs2_at_bottom_mount() translate([0, 0, -shelf_t - 1])
-                    cylinder(r = head_pocket_d / 2 + bolt_boss_wall, h = shelf_t + 2, $fn = 64);
-            }
             // 前端の止め
             if (lip) in_bs_frame() shelf_lip();
             // 壁板
