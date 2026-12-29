@@ -255,6 +255,28 @@ def split(floor, profile="a1mini"):
     return {f"floor_v2_{r * ncol + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
 
 
+def tab_spacer(d=12.0):
+    """For P3C floors printed before the exhaust duct's floor tab (2026-12-28, without the boss under it): a disc as
+    tall as the boss, set on the floor under the tab. The M3 x 4 insert is pressed down through the disc into a hole
+    drilled 2 mm into the floor, so the insert holds the disc too. Drill and press where the tab's hole marks the floor
+    with the duct in place."""
+    _, (hx, hy, hz) = ducts_v2.exhaust_tabs()[0]
+    h = hz - P["pad_gap"]
+    return cyl((0, 0, 0), d, h, (0, 0, 1)).cut(cyl((0, 0, -0.01), P["insert_d"], h + 0.02, (0, 0, 1)))
+
+
+def write_tab_spacer(path=os.path.join(HERE, "print_p3c", "retrofit_tab_spacer.FCStd")):
+    shape = tab_spacer()
+    doc = App.newDocument("retrofit_tab_spacer")
+    doc.Uid = str(uuid.uuid4())
+    doc.addObject("Part::Feature", "Body").Shape = shape
+    doc.recompute()
+    doc.saveAs(path)
+    b = shape.BoundBox
+    print("retrofit_tab_spacer", shape.isValid(), [round(v, 2) for v in (b.XLength, b.YLength, b.ZLength)])
+    return doc
+
+
 def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
     def part(name):
         p = os.path.join(HERE, "print", name + ".FCStd")
