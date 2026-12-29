@@ -187,10 +187,13 @@ PROFILES = {
         bed=256.0, out="print_p3c", x=(200.0,), y=None,
         x_joints={200.0: ((-60.0, -25.0, 25.0, 60.0),)},
         y_joints=(),
-        screws=dict(py_bot=(190.0, 210.0, 300.0, 400.0),
-                    ny_bot=(50.0, 110.0, 190.0, 210.0, 320.0, 400.0),
-                    py_top=(20.0, 100.0, 165.0, 210.0, 300.0, 400.0),
-                    ny_top=(20.0, 100.0, 165.0, 210.0, 320.0, 400.0)),
+        # the floors printed on 2026-12-28 have their inserts here, so the walls keep to them. No wall piece straddles
+        # the floor's seam with a screw either side (a piece long enough would not fit the bed); the seam is held by its
+        # dovetails and the walls' lips, and still moves by the dovetails' clearance (to be solved in the next floor)
+        screws=dict(py_bot=(170.0, 250.0, 310.0, 400.0),
+                    ny_bot=(50.0, 110.0, 250.0, 320.0, 400.0),        # 200 was on the seam; the printed floors lack it
+                    py_top=(20.0, 100.0, 170.0, 250.0, 310.0, 400.0),
+                    ny_top=(20.0, 100.0, 200.0, 250.0, 320.0, 400.0)),
     ),
 }
 
@@ -253,28 +256,6 @@ def split(floor, profile="a1mini"):
                     _dovetail((xc, sy), -90, -w, bz + w, dc, 1.0))
             pieces[(1, c)], pieces[(0, c)] = U, D
     return {f"floor_v2_{r * ncol + c + 1}": sh.removeSplitter() for (r, c), sh in pieces.items()}
-
-
-def tab_spacer(d=12.0):
-    """For P3C floors printed before the exhaust duct's floor tab (2026-12-28, without the boss under it): a disc as
-    tall as the boss, set on the floor under the tab. The M3 x 4 insert is pressed down through the disc into a hole
-    drilled 2 mm into the floor, so the insert holds the disc too. Drill and press where the tab's hole marks the floor
-    with the duct in place."""
-    _, (hx, hy, hz) = ducts_v2.exhaust_tabs()[0]
-    h = hz - P["pad_gap"]
-    return cyl((0, 0, 0), d, h, (0, 0, 1)).cut(cyl((0, 0, -0.01), P["insert_d"], h + 0.02, (0, 0, 1)))
-
-
-def write_tab_spacer(path=os.path.join(HERE, "print_p3c", "retrofit_tab_spacer.FCStd")):
-    shape = tab_spacer()
-    doc = App.newDocument("retrofit_tab_spacer")
-    doc.Uid = str(uuid.uuid4())
-    doc.addObject("Part::Feature", "Body").Shape = shape
-    doc.recompute()
-    doc.saveAs(path)
-    b = shape.BoundBox
-    print("retrofit_tab_spacer", shape.isValid(), [round(v, 2) for v in (b.XLength, b.YLength, b.ZLength)])
-    return doc
 
 
 def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):

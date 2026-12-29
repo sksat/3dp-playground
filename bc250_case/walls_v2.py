@@ -56,7 +56,7 @@ PROFILES = {
         top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
     ),
     "p3c": dict(
-        py_seams=(240.0,), ny_seams=(250.0,),               # off the floor's seam (200) and its screws (190, 210)
+        py_seams=(210.0,), ny_seams=(225.0,),               # off the screws into the printed floors' inserts (+Y 170/250, -Y 110/250)
         top_x=(180.0,), top_y=None,                         # floor: 200; the whole width fits, end walls in one piece
         top_x_joints=((-80.0, -40.0, 40.0, 80.0),),
         top_y_joints=(),
