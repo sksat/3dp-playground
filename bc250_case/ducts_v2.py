@@ -40,6 +40,7 @@ P = dict(
     flare=(2.0, 1.0, 0.6), # widening part: ease() sharpness and bias along X; how far (in ease) the corners round off
     r_in=(1.0, 12.0),      # inside corner radius at the fin outlet and at the fan
     fan=120.0, fan_t=25.0, fan_pitch=105.0,
+    corner_r=5.0,          # the fan flanges' outside corners
     # behind each flange the corners outside the fan's round opening were dead pockets (air stalls there), and the
     # fan's screws, driven from the duct side through the flange into the fan, could not be reached past the duct's
     # walls (2026-12-29). Next to the flange the duct is now a round neck (r 66: the fan's opening, r 58, rounded off
@@ -51,6 +52,13 @@ P = dict(
     flange_t=3.0,
     j4003=(295.5, 301.5, 123.7),                           # 2x8 header on the board's top edge, above the fins
 )
+
+
+def round_edges(box, r, axis, keep=lambda e: True):
+    """box with its edges along axis (a unit V) rounded to r: the sharp outside corners of flanges and plates."""
+    es = [e for e in box.Edges if abs(abs((e.Vertexes[1].Point - e.Vertexes[0].Point).normalize().dot(axis)) - 1) < 1e-6
+          and keep(e)]
+    return box.makeFillet(r, es) if es else box
 
 
 def rect(x, y0, y1, z0, z1):
@@ -149,7 +157,7 @@ def exhaust_duct():
     widen = outer.cut(inner)
     # fan flange: square plate with the fan's opening and four holes
     t = P["flange_t"]
-    flange = Part.makeBox(t, P["fan"], P["fan"], V(xf - t, fy0, fz0)).cut(
+    flange = round_edges(Part.makeBox(t, P["fan"], P["fan"], V(xf - t, fy0, fz0)), P["corner_r"], V(1, 0, 0)).cut(
         Part.makeCylinder(P["fan_open"] / 2, t + 2, V(xf - t - 1, yc, P["fan_zc"]), V(1, 0, 0)))
     s = P["fan_pitch"] / 2
     flange = flange.cut([Part.makeCylinder(P["fan_hole"] / 2, t + 2, V(xf - t - 1, yc + dy, P["fan_zc"] + dz), V(1, 0, 0))
@@ -270,7 +278,8 @@ def intake_funnel():
     # flange: the fan's square, its round opening, four corner holes
     xc = q["fan_xc"]
     # (down to the bottom face and up to the top face: the funnel's full height)
-    flange = Part.makeBox(q["fan_x"][1] - q["fan_x"][0] - 1.0, ft, z1 - z0 + 2 * tp, V(q["fan_x"][0] + 0.5, y_f, z0 - tp)).cut(
+    flange = round_edges(Part.makeBox(q["fan_x"][1] - q["fan_x"][0] - 1.0, ft, z1 - z0 + 2 * tp, V(q["fan_x"][0] + 0.5, y_f, z0 - tp)),
+                         P["corner_r"], V(0, 1, 0)).cut(
         Part.makeCylinder(P["fan_open"] / 2, ft + 2, V(xc, y_f - 1, zc), V(0, 1, 0)))
     sp = P["fan_pitch"] / 2
     flange = flange.cut([Part.makeCylinder(P["fan_hole"] / 2, ft + 2, V(xc + dx, y_f - 1, zc + dz), V(0, 1, 0))
@@ -278,7 +287,9 @@ def intake_funnel():
     # below the slot: the wall down the connectors' face and the top and bottom plates
     xa = q["x_io"]
     wall_io = Part.makeBox(w, y_s - q["y_wall_end"] + 0.5, z1 - z0 + 2 * tp, V(xa - w / 2, q["y_wall_end"], z0 - tp))
-    plates = [Part.makeBox(q["x_hs"] - xa + w / 2, y_s - q["y_low"] + 0.5, tp, V(xa - w / 2, q["y_low"], zz))
+    # their free corners (at the low end, Y y_low) rounded
+    plates = [round_edges(Part.makeBox(q["x_hs"] - xa + w / 2, y_s - q["y_low"] + 0.5, tp, V(xa - w / 2, q["y_low"], zz)), 2.0,
+                          V(0, 0, 1), lambda e: abs(e.Vertexes[0].Point.y - q["y_low"]) < 1e-6)
               for zz in (z0 - tp, z1)]
     whole = shell.fuse(flange).fuse(wall_io).fuse(plates[0]).fuse(plates[1])
     whole = whole.cut([Part.makeCylinder(q["pin_hole_d"] / 2, 3.0, V(x, y, z0 - tp - 0.01)) for x, y in q["pins"]])
