@@ -49,7 +49,6 @@ P = dict(
     fan_open=116.0,
     fan_zc=64.5,           # the end fan's centre height (the fins' middle)
     flange_t=3.0,
-    insert_d=4.2, insert_l=6.0, m3_clear=3.4,
     j4003=(295.5, 301.5, 123.7),                           # 2x8 header on the board's top edge, above the fins
 )
 
@@ -177,12 +176,8 @@ def exhaust_duct():
 #     top and bottom plates on to y_low, clear of the M.2 SSD (a wall carried on down over the SSD hit a real one,
 #     2026-12-29); the fins' side is open
 #   - the fan is screwed on from the funnel's side through the flange's corners, before the funnel goes in the case
-#   Printed as two halves split at the fan's axis (Z 64.5): the right wall moves 71 mm in over 44 mm, too steep to print
-#   the funnel whole either way up. Each half prints as a trough on its flat outer face (the lower on its bottom, the
-#   upper upside down on its top); where the round ends lift off the bed, a band under the middle (where the outer
-#   face is flatter than 45 deg) carries them down to it, clear of the corner screw lines. The halves meet on outer
-#   lips with 45 deg gussets under them, held by M3s into inserts in the lower half; at the flange the fan's screws
-#   hold them, two in each half. Two pins on the floor locate the lower half.
+#   Printed whole, with supports (2026-12-29): split in two at the fan's axis it printed without any, but took four M3s
+#   and inserts and lips to join; a support or two is the cheaper side. Two pins on the floor locate it.
 PI = dict(
     fan_x=(0.0, 121.0), fan_in_y=75.0, z=(4.5, 124.5),
     x_io=22.6,             # wall centre line: the wall's air-side face at X 23.4, clear of the connectors (X 21, Y 24.6)
@@ -197,9 +192,7 @@ PI = dict(
     centre=(2.0, 1.0), shape=(2.0, 1.0), round_until=0.6,
     tpm=(14.0, 34.0, 10.6, 115.0, 122.0),                  # 2x7 TPM header on the board: X0, X1, Ymax, Z0, Z1
     fan_xc=60.5, flange_t=3.0,
-    pins=((35.0, 20.0), (80.0, 60.0)), pin_d=4.0, pin_hole_d=4.3,   # floor pins into the lower half
-    lip_w=7.0, lip_t=(6.0, 4.0),       # seam lips: reach, thickness (lower half, with the inserts; upper half)
-    lip_screws=(("l", 42.0), ("l", 62.0), ("r", 40.0), ("r", 56.0)),   # side and Y; the left from Y 30 (connectors)
+    pins=((35.0, 20.0), (80.0, 60.0)), pin_d=4.0, pin_hole_d=4.3,   # floor pins into its bottom plate
 )
 
 
@@ -257,7 +250,6 @@ def funnel_passage():
 
 
 def intake_funnel():
-    import math
     q = PI
     w, tp, ft = q["wall"], q["plate"], q["flange_t"]
     z0, z1 = q["z"]
@@ -274,18 +266,10 @@ def intake_funnel():
         return _xz_rounded(y + dy, cx - hx - grow, cx + hx + grow, zc - hz - grow, zc + hz + grow, r + grow)
     outer = Part.makeLoft([wire(k, w) for k in range(n)], True, False)
     inner = Part.makeLoft([wire(0, 0.0, 0.01)] + [wire(k, 0.0) for k in range(1, n - 1)] + [wire(n - 1, 0.0, -0.01)], True, False)
-    # the bands that carry the round ends down to the bed (lower) and up to the top face (upper): as wide as the outer
-    # face is flatter than 45 deg
-    def band(k, lower):
-        y, (cx, _, hx, hz, r) = at(k)
-        b = (hx - r) + (r + w) * math.sin(math.radians(45))
-        za, zb = (z0 - tp, zc) if lower else (zc, z1 + tp)
-        return Part.makePolygon([V(cx - b, y, za), V(cx + b, y, za), V(cx + b, y, zb), V(cx - b, y, zb), V(cx - b, y, za)])
-    fills = [Part.makeLoft([band(k, low) for k in range(n)], True, True).cut(outer) for low in (True, False)]
     shell = outer.cut(inner)
     # flange: the fan's square, its round opening, four corner holes
     xc = q["fan_xc"]
-    # (down to the bottom face and up to the top face, so each half's flange stands on the bed)
+    # (down to the bottom face and up to the top face: the funnel's full height)
     flange = Part.makeBox(q["fan_x"][1] - q["fan_x"][0] - 1.0, ft, z1 - z0 + 2 * tp, V(q["fan_x"][0] + 0.5, y_f, z0 - tp)).cut(
         Part.makeCylinder(P["fan_open"] / 2, ft + 2, V(xc, y_f - 1, zc), V(0, 1, 0)))
     sp = P["fan_pitch"] / 2
@@ -297,45 +281,14 @@ def intake_funnel():
     plates = [Part.makeBox(q["x_hs"] - xa + w / 2, y_s - q["y_low"] + 0.5, tp, V(xa - w / 2, q["y_low"], zz))
               for zz in (z0 - tp, z1)]
     whole = shell.fuse(flange).fuse(wall_io).fuse(plates[0]).fuse(plates[1])
-    lower = whole.common(Part.makeBox(400, 400, zc + 100, V(-100, -100, -100))).fuse(fills[0])
-    upper = whole.common(Part.makeBox(400, 400, 200, V(-100, -100, zc))).fuse(fills[1])
-    # seam lips with 45 deg gussets (lower: under it; upper: over it, i.e. under it as it prints upside down), along
-    # the outer face's sides at Z zc
-    def side_x(y, side):
-        tt = (y - y_0) / (y_s - y_0)
-        cx, _, hx, _, _ = funnel_section(min(1.0, max(0.0, tt)))
-        return cx - hx - w if side == "l" else cx + hx + w
-    def lip(side, lower_half):
-        y_lo = 30.0 if side == "l" else y_s
-        ys = [y_lo + (y_f - y_lo) * i / 12 for i in range(13)]
-        sgn = -1 if side == "l" else 1
-        th = q["lip_t"][0] if lower_half else q["lip_t"][1]
-        za, zb = (zc - th, zc) if lower_half else (zc, zc + th)
-        g = q["lip_w"]                               # gusset drop equal to the reach (45 deg)
-        zg = za - g if lower_half else zb + g
-        def prof(y):
-            x = side_x(y, side) - sgn * 0.5          # overlap the wall
-            if lower_half:
-                pts = [(x, za - g), (x + sgn * (q["lip_w"] + 0.5), za), (x + sgn * (q["lip_w"] + 0.5), zb), (x, zb)]
-            else:
-                pts = [(x, za), (x + sgn * (q["lip_w"] + 0.5), za), (x + sgn * (q["lip_w"] + 0.5), zb), (x, zb + g)]
-            return Part.makePolygon([V(px, y, pz) for px, pz in pts + [pts[0]]])
-        return Part.makeLoft([prof(y) for y in ys], True, True)
-    lower = lower.fuse([lip("l", True), lip("r", True)])
-    upper = upper.fuse([lip("l", False), lip("r", False)])
-    for side, y in q["lip_screws"]:
-        sgn = -1 if side == "l" else 1
-        x = side_x(y, side) + sgn * (q["lip_w"] / 2 + 0.5)
-        upper = upper.cut(Part.makeCylinder(P["m3_clear"] / 2, 20, V(x, y, zc - 1)))
-        lower = lower.cut(Part.makeCylinder(P["insert_d"] / 2, 5.6, V(x, y, zc - 5.5)))
-    lower = lower.cut([Part.makeCylinder(q["pin_hole_d"] / 2, 3.0, V(x, y, z0 - tp - 0.01)) for x, y in q["pins"]])
+    whole = whole.cut([Part.makeCylinder(q["pin_hole_d"] / 2, 3.0, V(x, y, z0 - tp - 0.01)) for x, y in q["pins"]])
     x0, x1, ym, tz0, tz1 = q["tpm"]
     tpm = Part.makeBox(x1 - x0, ym + 2.0, tz1 - tz0, V(x0, -2.0, tz0))
     fins = Part.makeBox(240.0, 27.6 + 0.4 - 2.0, 122.0, V(47.0, 2.0, 3.0))
     fan = Part.makeBox(q["fan_x"][1] - q["fan_x"][0] + 4, 30.0, z1 - z0 + 10, V(q["fan_x"][0] - 2, q["fan_in_y"], z0 - 5))
     outside = Part.makeBox(50.0, 200.0, 200.0, V(-49.7, -50.0, -20.0))              # 0.3 mm off the I/O end wall (X 0)
     keep_out = [tpm, fins, fan, outside]
-    return lower.cut(keep_out).removeSplitter(), upper.cut(keep_out).removeSplitter()
+    return whole.cut(keep_out).removeSplitter()
 
 
 def _rr_distance(px, pz, cx, cz, hx, hz, r):
@@ -368,9 +321,7 @@ def corner_clearance(part, n=60):
 
 
 def write(out_dir=os.path.join(HERE, "print")):
-    body, lid = intake_funnel()
-    for n, sh in (("duct_intake_v2_body", body), ("duct_intake_v2_lid", lid)):
-        _save(out_dir, n, sh)
+    _save(out_dir, "duct_intake_v2", intake_funnel())
     return _save(out_dir, "duct_exhaust_v2", exhaust_duct())
 
 

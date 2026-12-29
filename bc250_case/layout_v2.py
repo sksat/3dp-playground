@@ -149,7 +149,7 @@ def build(doc_name="layout_v2"):
     # the 2x8 header J4003 stands on the board's top edge at X 296..301, just above the fins: notch the top wall
     j4003 = Part.makeBox(6.0, 12.5, 21.0, V(295.5, -1.9, 123.7))
     # the real ducts (ducts_v2.py, in case coordinates) replace the stand-ins
-    for part, colour in (("duct_intake_v2_body", (0.2, 0.5, 0.95)), ("duct_intake_v2_lid", (0.5, 0.75, 1.0)),
+    for part, colour in (("duct_intake_v2", (0.2, 0.5, 0.95)),
                          ("duct_exhaust_v2", (0.95, 0.6, 0.15))) + tuple((f"floor_v2_{i}", None) for i in range(1, 7)) + \
             tuple((f"walls_v2_{k}_{i}", None) for k in ("py", "ny") for i in range(1, 4)) + tuple((f"top_v2_{i}", None) for i in range(1, 7)):
         rel = os.path.join("print", part + ".FCStd")
@@ -241,7 +241,7 @@ def style(doc):
         for k, (c, t) in STYLE.items():
             if o.Name.startswith(k):
                 vo.ShapeColor, vo.Transparency = c, t
-    duct_colours = {"duct_intake_v2_body": ((0.2, 0.5, 0.95), 30), "duct_intake_v2_lid": ((0.5, 0.75, 1.0), 60),
+    duct_colours = {"duct_intake_v2": ((0.2, 0.5, 0.95), 30),
                     "duct_exhaust_v2": ((0.95, 0.6, 0.15), 30)}
     duct_colours.update({f"floor_v2_{i}": (((0.85, 0.85, 0.8), (0.7, 0.75, 0.85))[i % 2], 0) for i in range(1, 7)})
     duct_colours.update({f"walls_v2_{k}_{i}": (((0.85, 0.85, 0.8), (0.7, 0.75, 0.85))[i % 2], 0) for k in ("py", "ny") for i in range(1, 4)})

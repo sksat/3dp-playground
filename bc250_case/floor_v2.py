@@ -259,7 +259,7 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
         d = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == p), None) or \
             App.openDocument(p, hidden=True)
         return d.getObject("Body").Shape
-    ducts = (part("duct_intake_v2_body"), part("duct_exhaust_v2"))
+    ducts = (part("duct_intake_v2"), part("duct_exhaust_v2"))
     shape = tray(ducts)                                    # the whole floor, with the A1 mini's screw positions
     doc = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == path), None)
     if doc is None:
