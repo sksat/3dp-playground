@@ -142,11 +142,6 @@ def tray(ducts=None, profile="a1mini"):
         floor = floor.fuse([_pad_under(body, 3.5, top), _pad_under(exhaust, 3.05, top)] +
                            [cyl((x, y, -0.01), ducts_v2.PI["pin_d"], 4.5 - 0.1, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]] +
                            [cyl((x, y, -0.01), 8.0, top, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]])   # fills the pad's hole
-        # a boss under the exhaust duct's floor tab, with an insert for the M3 driven down through it: M3 x 4
-        # inserts, 5 mm deep into the boss and the floor (0.4 mm of floor left under)
-        for _, (hx, hy, hz) in ducts_v2.exhaust_tabs():
-            floor = floor.fuse(cyl((hx, hy, -0.01), 9.0, hz - P["pad_gap"], (0, 0, 1))).cut(
-                cyl((hx, hy, hz - P["pad_gap"] - 5.0), P["insert_d"], 5.1, (0, 0, 1)))
     return floor.removeSplitter()
 
 
@@ -172,7 +167,7 @@ PROFILES = {
     "a1mini": dict(
         bed=180.0, out="print", x=(150.0, 285.0), y=-3.7,
         # joint centres: per X seam, Y positions for each row (-Y first); per column, X positions along the Y seam
-        x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (20.0, 75.0))},   # off the duct's tab boss
+        x_joints={150.0: ((-75.0, -30.0), (25.0, 70.0)), 285.0: ((-75.0, -30.0), (20.0, 75.0))},
         y_joints=((55.0, 100.0), (185.0, 250.0), (300.0, 350.0)),   # 12 mm thickened round each: clear of the X seams
         # the side walls' screws into the rims. A screw 10 mm either side of each floor seam, both in the same wall
         # piece (walls_v2.PROFILES puts the wall seams elsewhere), lets the wall hold the seam shut from outside

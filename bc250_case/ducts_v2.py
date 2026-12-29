@@ -1,16 +1,18 @@
 # v2 airflow parts that can be printed and tried on the board before the case exists (DESIGN.md, v2).
 #
 # exhaust duct: from the heatsink's fin outlet (X 287, the fins' far end) to a 120 mm end fan that pulls the air out.
-#   - X 287.5..307.5: straight, on the heatsink side of the board; the board's own face is its fourth wall, since the
-#     PCB, the backplate and the board's parts carry on 20 mm past the fins
+#   - X 281..307.5: straight, on the heatsink side of the board; the board's own face is its fourth wall, since the
+#     PCB, the backplate and the board's parts carry on 20 mm past the fins. Its three walls reach 6 mm back over the
+#     heatsink's end (its closed top and the fins' top and bottom edges, 0.5 mm off), so the duct's mouth sits on the
+#     fins by itself and draws no air from around them
 #   - X 307.5..397.5: widening from the fin outlet (26.4 x 119 mm) to the fan (120 x 120 mm) along a smooth curve
 #     (smoothstep: no kink where it leaves the straight part or meets the fan), with corners rounded more and more
 #     toward the fan; the steepest wall leans 39 deg off the axis
 #   - a fan flange at X 387.5 with the fan's four holes (105 mm pitch)
 #   - held at the flange by the fan (the fan's screws, driven from the duct side through the flange's corners, which
-#     are outside the duct; the case wall holds the fan) and by a tab on its bottom screwed down into a heat-set insert
-#     in the floor (M3 from above, before the top goes on), off the straight part's heatsink side just past the fins. The board's original rear-bracket holes (an earlier mount, M3 from the backplate side
-#     into the duct) left no room to place the screw or bring a driver in
+#     are outside the duct; the case wall holds the fan) and at the mouth by the heatsink it slides over. Earlier
+#     mounts, the board's rear-bracket holes and then a tab screwed down into an insert in a floor boss, left no room
+#     for the screw or held the duct at one point only (2026-12-29)
 #   Prints standing on the fan flange: the widening walls lean at 59 deg or steeper, the rest is vertical.
 #
 # Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes print/duct_exhaust_v2.FCStd.
@@ -30,6 +32,8 @@ P = dict(
     fin_y1=27.6,           # the heatsink's closed top
     fin_z=(5.5, 123.5),
     gap=0.5,               # off the fins' end, the heatsink top and the fins' top and bottom
+    overlap=6.0,           # how far the straight part's walls reach back over the heatsink's end
+    rail_lip=(286.0, 4.0, 5.3),   # the floor's board-rail lip on the heatsink side: its end X, top Y, top Z (floor_v2)
     wall=2.0,
     widen=90.0,            # length of the widening part
     sections=11,           # loft sections along it
@@ -45,7 +49,6 @@ P = dict(
     fan_open=116.0,
     fan_zc=64.5,           # the end fan's centre height (the fins' middle)
     flange_t=3.0,
-    tab_t=4.0, tab_hole=3.4,                               # floor tabs: thickness, M3 clearance
     insert_d=4.2, insert_l=6.0, m3_clear=3.4,
     j4003=(295.5, 301.5, 123.7),                           # 2x8 header on the board's top edge, above the fins
 )
@@ -79,18 +82,6 @@ def ease(t, a=2.0, b=1.0):
 
 def smooth(t):
     return t * t * (3.0 - 2.0 * t)
-
-
-def exhaust_tabs():
-    """The duct's floor tab: (outline in XY, (hole X, Y, tab bottom Z)), off the straight part's heatsink side just past
-    the fins. A right triangle whose long side faces the fan, so standing on the flange it prints without support; its
-    hole is 19 mm off the duct's wall, so a screwdriver's handle clears the wall (126 mm tall). The flange end is held
-    by the fan, which the case wall holds."""
-    w, g = P["wall"], P["gap"]
-    xa = P["fin_x1"] + g
-    yo = P["fin_y1"] + g + w - 0.5                        # the straight part's heatsink-side face (overlapped)
-    z_st = P["fin_z"][0] - g - w                           # its bottom
-    return [([(xa + 2.5, yo), (xa + 32.5, yo), (xa + 2.5, yo + 30.0)], (xa + 7.0, yo + 19.0, z_st))]
 
 
 def exhaust_section(t):
@@ -139,9 +130,11 @@ def exhaust_duct():
     yc = (P["pcb_face_y"] + P["fin_y1"]) / 2
     fy0, fy1 = yc - P["fan"] / 2, yc + P["fan"] / 2
     fz0, fz1 = P["fan_zc"] - P["fan"] / 2, P["fan_zc"] + P["fan"] / 2
-    # straight part: three walls (heatsink side and top and bottom); the board is the fourth
-    straight = Part.makeBox(xb - xa, y1 + w - y0, z1 - z0 + 2 * w, V(xa, y0, z0 - w)).cut(
-        Part.makeBox(xb - xa + 2, y1 - y0 + 1, z1 - z0, V(xa - 1, y0 - 1, z0)))
+    # straight part: three walls (heatsink side and top and bottom); the board is the fourth. They start overlap back
+    # over the heatsink's end, so the mouth slides onto it
+    xs = P["fin_x1"] - P["overlap"]
+    straight = Part.makeBox(xb - xs, y1 + w - y0, z1 - z0 + 2 * w, V(xs, y0, z0 - w)).cut(
+        Part.makeBox(xb - xs + 2, y1 - y0 + 1, z1 - z0, V(xs - 1, y0 - 1, z0)))
     # widening part: a closed ring from the fin outlet onto the fan's round opening (r 58). The sections round off
     # as they grow, reaching a circle at the flange: the fan only draws through that circle, and the flange's corners,
     # where the fan's screws go in from this side, stay outside the duct all the way (their lines, with a driver's
@@ -162,15 +155,14 @@ def exhaust_duct():
     s = P["fan_pitch"] / 2
     flange = flange.cut([Part.makeCylinder(P["fan_hole"] / 2, t + 2, V(xf - t - 1, yc + dy, P["fan_zc"] + dz), V(1, 0, 0))
                          for dy in (-s, s) for dz in (-s, s)])
-    # floor tabs (exhaust_tabs()): kept out of the air passage
-    tabs = []
-    for shape_pts, (hx, hy, hz) in exhaust_tabs():
-        tab = Part.Face(Part.makePolygon([V(x, y, hz) for x, y in shape_pts + [shape_pts[0]]])).extrude(V(0, 0, P["tab_t"]))
-        tabs.append(tab.cut(Part.makeCylinder(P["tab_hole"] / 2, P["tab_t"] + 2, V(hx, hy, hz - 1))))
-    tabs = Part.makeCompound(tabs).cut(inner)
-    duct = straight.fuse([widen, flange, tabs]).removeSplitter()
+    duct = straight.fuse([widen, flange]).removeSplitter()
+    # the floor's board-rail lip (floor_v2: up to X 286, Y 4, Z 5.3) runs under the part that reaches over the heatsink
+    lx, ly, lz = P["rail_lip"]
+    duct = duct.cut(Part.makeBox(lx + 0.3 - (xs - 1), ly + 0.3 - (y0 - 1), lz + 0.3, V(xs - 1, y0 - 1, 0)))
     jx0, jx1, jz = P["j4003"]
-    duct = duct.cut(Part.makeBox(jx1 - jx0, 14.0, 30.0, V(jx0, -2.0, jz)))         # clear of the 2x8 header
+    # clear of the 2x8 header, and on along X by the overlap: the duct goes in set down that far toward the fan and
+    # slid onto the heatsink, passing over the header
+    duct = duct.cut(Part.makeBox(jx1 - jx0 + P["overlap"] + 0.5, 14.0, 30.0, V(jx0 - P["overlap"] - 0.5, -2.0, jz)))
     return duct
 
 
