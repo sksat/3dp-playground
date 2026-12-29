@@ -50,7 +50,10 @@ P = dict(
     fan_open=116.0,
     fan_zc=64.5,           # the end fan's centre height (the fins' middle)
     flange_t=3.0,
-    j4003=(295.5, 301.5, 123.7),                           # 2x8 header on the board's top edge, above the fins
+    # the headers on the power-tab edge just past the fins, from ASRock's board layout (GenCAD, bc-250.com/cad): J4003
+    # (2x8) has its base down to Z 122.8 at X 296.5..301.6, CPU_FAN1 (1x4, a fan plug on it) from Z 128.2. Past
+    # the fins' end the straight part's roof ramps down below J4003 (roof top header_roof), so both stay outside
+    header_roof=120.5,
 )
 
 
@@ -166,10 +169,19 @@ def exhaust_duct():
     # the floor's board-rail lip (floor_v2: up to X 286, Y 4, Z 5.3) runs under the part that reaches over the heatsink
     lx, ly, lz = P["rail_lip"]
     duct = duct.cut(Part.makeBox(lx + 0.3 - (xs - 1), ly + 0.3 - (y0 - 1), lz + 0.3, V(xs - 1, y0 - 1, 0)))
-    jx0, jx1, jz = P["j4003"]
-    # clear of the 2x8 header, and on along X by the overlap: the duct goes in set down that far toward the fan and
-    # slid onto the heatsink, passing over the header
-    duct = duct.cut(Part.makeBox(jx1 - jx0 + P["overlap"] + 0.5, 14.0, 30.0, V(jx0 - P["overlap"] - 0.5, -2.0, jz)))
+    # the roof past the fins steps down under J4003, on a 45 deg ramp from the fins' end (a ledge would hang 5.5 mm
+    # out as the duct prints on its flange), and a plate closes it up again where the widening part starts. The duct
+    # goes onto the board from the heatsink side: slid on along X, the ramp would meet J4003
+    hr = P["header_roof"]
+    x0r, zi = P["fin_x1"] + g, z1                       # the ramp starts at the fins' end, from the roof's inside
+    k = w * 2 ** 0.5                                     # the ramp's thickness, measured along Z
+    def xz(pts, y_from, y_to):
+        return Part.Face(Part.makePolygon([V(x, y_from, z) for x, z in pts + [pts[0]]])).extrude(V(0, y_to - y_from, 0))
+    zl = hr - w                                          # the low roof's inside
+    cut = xz([(x0r, zi), (x0r + zi - zl, zl), (xb + 0.01, zl), (xb + 0.01, z1 + w + 5), (x0r, z1 + w + 5)], y0 - 1, y1 + w + 1)
+    slab = xz([(x0r, zi), (x0r + zi - zl, zl), (xb, zl), (xb, hr), (x0r + zi + k - hr, hr), (x0r + k - w, z1 + w),
+               (x0r, z1 + w)], y0, y1 + w)
+    duct = duct.cut(cut).fuse([slab, Part.makeBox(w, y1 + w - y0, z1 + w - zl, V(xb - w, y0, zl))]).removeSplitter()
     return duct
 
 
