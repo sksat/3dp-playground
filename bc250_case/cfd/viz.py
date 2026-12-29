@@ -281,14 +281,14 @@ def particles(runs, labels, out, n_frames=90, n_part=500):
         i = np.clip(((p[:, 1] - gy[0]) / (gy[1] - gy[0])).astype(int), 0, len(gy) - 1)
         j = np.clip(((p[:, 0] - gx[0]) / (gx[1] - gx[0])).astype(int), 0, len(gx) - 1)
         return np.column_stack([U[i, j], Vv[i, j]])
-    dt = 2.4e-3 / vmax   # s per frame: the fastest particles move 2.4 mm a frame
+    dt = (5e-3 if part == "assembly" else 2.4e-3) / vmax   # s per frame: how far the fastest particles move a frame, m
     titles = []
     for r, lab in zip(runs, labels):
         res = json.load(open(os.path.join(r, "result.json")))
         titles.append(f"{lab}: {res['q'] * 1000:.2f} L/s ({res['q'] * 2119:.1f} CFM)" if "q" in res else
                       f"{lab}: loss {res['dp_total']:.1f} Pa, outlet CoV {res['cov']:.3f}")
     writer = PillowWriter(fps=15)
-    warm = 120
+    warm = 400 if part == "assembly" else 120
     with writer.saving(fig, out, dpi=75):
         for frame in range(-warm, n_frames):
             for k, f in enumerate(fields):
@@ -296,7 +296,11 @@ def particles(runs, labels, out, n_frames=90, n_part=500):
                 v = vel(f, p)
                 bad = np.isnan(v).any(axis=1)
                 p[~bad] += v[~bad] * dt * 1000   # m/s * s -> mm
-                lost = bad | np.isnan(vel(f, p)).any(axis=1)
+                v2 = vel(f, p)
+                # stuck against a wall (the nearest grid cell's speed is ~0) or out of the duct: start again
+                gx_, gy_ = f[0], f[1]
+                gone = (p[:, 0] < gx_[0]) | (p[:, 0] > gx_[-1]) | (p[:, 1] < gy_[0]) | (p[:, 1] > gy_[-1])
+                lost = bad | gone | np.isnan(v2).any(axis=1) | (np.nan_to_num(np.hypot(*v2.T)) < 0.03 * vmax)
                 if lost.any():
                     p[lost] = seed(*f, lost.sum())
                 if frame < 0:
@@ -311,6 +315,7 @@ def particles(runs, labels, out, n_frames=90, n_part=500):
                 spd = np.hypot(*vel(f, p).T)
                 ax.scatter(p[:, 0], p[:, 1], s=3, c=spd, cmap="turbo", vmin=0, vmax=vmax)
                 ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
+                ax.set_xlim(gx[0], gx[-1]); ax.set_ylim(gy[0], gy[-1])
                 ax.set_title(titles[k], fontsize=9)
             if frame >= 0:
                 fig.suptitle(f"{part}: air at the fan's axis height (colour: speed, 0..{vmax:.0f} m/s)", fontsize=10)
