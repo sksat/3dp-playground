@@ -1,0 +1,103 @@
+{
+    "fileFormatVersion": "1",
+    "parameterSets": {
+        "組み立て": {
+            "explode": "0",
+            "tilt": "40",
+            "pan": "45",
+            "roll": "0",
+            "plug_angle": "0",
+            "show_mount": "true",
+            "show_base_station": "true",
+            "show_power_plug": "true",
+            "show_anchors": "true",
+            "show_bolt": "true",
+            "show_wall": "true",
+            "print_orientation": "false"
+        },
+        "組み立て（tilt 30°）": {
+            "explode": "0",
+            "tilt": "30",
+            "pan": "45",
+            "roll": "0",
+            "plug_angle": "0",
+            "show_mount": "true",
+            "show_base_station": "true",
+            "show_power_plug": "true",
+            "show_anchors": "true",
+            "show_bolt": "true",
+            "show_wall": "true",
+            "print_orientation": "false"
+        },
+        "組み立て（tilt 35°）": {
+            "explode": "0",
+            "tilt": "35",
+            "pan": "45",
+            "roll": "0",
+            "plug_angle": "0",
+            "show_mount": "true",
+            "show_base_station": "true",
+            "show_power_plug": "true",
+            "show_anchors": "true",
+            "show_bolt": "true",
+            "show_wall": "true",
+            "print_orientation": "false"
+        },
+        "組み立て（tilt 45°）": {
+            "explode": "0",
+            "tilt": "45",
+            "pan": "45",
+            "roll": "0",
+            "plug_angle": "0",
+            "show_mount": "true",
+            "show_base_station": "true",
+            "show_power_plug": "true",
+            "show_anchors": "true",
+            "show_bolt": "true",
+            "show_wall": "true",
+            "print_orientation": "false"
+        },
+        "分解図": {
+            "explode": "40",
+            "tilt": "40",
+            "pan": "45",
+            "roll": "0",
+            "plug_angle": "0",
+            "show_mount": "true",
+            "show_base_station": "true",
+            "show_power_plug": "true",
+            "show_anchors": "true",
+            "show_bolt": "true",
+            "show_wall": "true",
+            "print_orientation": "false"
+        },
+        "印刷用": {
+            "explode": "0",
+            "tilt": "40",
+            "pan": "45",
+            "roll": "0",
+            "plug_angle": "0",
+            "show_mount": "true",
+            "show_base_station": "false",
+            "show_power_plug": "false",
+            "show_anchors": "false",
+            "show_bolt": "false",
+            "show_wall": "false",
+            "print_orientation": "true"
+        },
+        "左右の傾き（roll）": {
+            "explode": "0",
+            "tilt": "40",
+            "pan": "0",
+            "roll": "20",
+            "plug_angle": "340",
+            "show_mount": "true",
+            "show_base_station": "true",
+            "show_power_plug": "true",
+            "show_anchors": "true",
+            "show_bolt": "true",
+            "show_wall": "true",
+            "print_orientation": "false"
+        }
+    }
+}

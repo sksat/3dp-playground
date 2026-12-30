@@ -84,6 +84,8 @@ bs2_power_plug_htc(head_len = 18);                // 寸法を個別に変える
 例: [examples/bs2_desk_stand.scad](examples/bs2_desk_stand.scad)（底面インサートに下から 1/4"-20 ボルトで固定する置き台。
 `plug_type` でプラグの種類を選ぶ。Valve 版のときは下向きのプラグを逃がす切り欠きを入れる。HTC 版のケーブルは置き台の後端より後ろを通るので不要）
 
+例: 壁に付ける斜め下向きの台は [base_station_wall_mount](../base_station_wall_mount/)。
+
 ## FreeCAD / SolidCraft
 
 ```bash
