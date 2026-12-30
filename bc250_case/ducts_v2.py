@@ -54,6 +54,11 @@ P = dict(
     # (2x8) has its base down to Z 122.8 at X 296.5..301.6, CPU_FAN1 (1x4, a fan plug on it) from Z 128.2. Past
     # the fins' end the straight part's roof ramps down below J4003 (roof top header_roof), so both stay outside
     header_roof=120.5,
+    # the board's rear bracket (bc250.FCStd Rear_bracket): its foot lies on the component face at X 290.5..305.5 up
+    # to Z 4.7, and its tab, bent off the face at the bottom, lies flat at Z 3.7..4.7 out to Y 24.6 with a hole at
+    # (298, 16.6) (read off photos against an AA cell, +-2 mm). The duct's bottom sits on the tab there, held by an M3
+    # from under the tab into a nut in a slot along Y (+-3 mm for the hole's place)
+    bracket=dict(x=(290.5, 305.5), y1=24.6, z=(3.7, 4.7), hole=(298.0, 16.6), slot=3.0),
 )
 
 
@@ -182,6 +187,23 @@ def exhaust_duct():
     slab = xz([(x0r, zi), (x0r + zi - zl, zl), (xb, zl), (xb, hr), (x0r + zi + k - hr, hr), (x0r + k - w, z1 + w),
                (x0r, z1 + w)], y0, y1 + w)
     duct = duct.cut(cut).fuse([slab, Part.makeBox(w, y1 + w - y0, z1 + w - zl, V(xb - w, y0, zl))]).removeSplitter()
+    # over the bracket's tab the bottom is raised to sit on it (clear of the foot on the component face), with a boss
+    # holding an M3 nut in a slot along Y; the screw comes up from under the tab
+    br = P["bracket"]
+    bx0, bx1 = br["x"][0] - 1.0, br["x"][1] + 1.0
+    zb = br["z"][1] + 0.2                                # the raised bottom's underside, just over the tab
+    hx_, hy_ = br["hole"]
+    sl = br["slot"]
+    zc = max(zb, z0) + 0.01
+    duct = duct.cut(Part.makeBox(bx1 - bx0, y1 + w - y0 + 2, zc - (z0 - w - 1), V(bx0, y0 - 1, z0 - w - 1)))
+    yf = P["pcb_face_y"] + 1.0 + 0.3                     # off the foot (1 mm on the component face)
+    duct = duct.fuse(Part.makeBox(bx1 - bx0, y1 + w - yf, w, V(bx0, yf, zb))).removeSplitter()
+    nut_af, nut_t, boss_h = 5.7, 2.6, 3.0
+    boss = Part.makeBox(nut_af + 4.0, nut_af + 2 * sl + 4.0, boss_h, V(hx_ - nut_af / 2 - 2.0, hy_ - nut_af / 2 - sl - 2.0, zb + w))
+    duct = duct.fuse(boss)
+    pocket = Part.makeBox(nut_af, nut_af + 2 * sl, nut_t + 0.01, V(hx_ - nut_af / 2, hy_ - nut_af / 2 - sl, zb + w + boss_h - nut_t))
+    screw = Part.makeBox(3.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 1.7, hy_ - 1.7 - sl, zb - 0.01))
+    duct = duct.cut([pocket, screw]).removeSplitter()
     return duct
 
 
