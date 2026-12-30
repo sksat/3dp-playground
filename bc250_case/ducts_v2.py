@@ -198,10 +198,12 @@ def exhaust_duct():
     duct = duct.cut(Part.makeBox(bx1 - bx0, y1 + w - y0 + 2, zc - (z0 - w - 1), V(bx0, y0 - 1, z0 - w - 1)))
     yf = P["pcb_face_y"] + 1.0 + 0.3                     # off the foot (1 mm on the component face)
     duct = duct.fuse(Part.makeBox(bx1 - bx0, y1 + w - yf, w, V(bx0, yf, zb))).removeSplitter()
-    nut_af, nut_t, boss_h = 5.7, 2.6, 3.0
-    boss = Part.makeBox(nut_af + 4.0, nut_af + 2 * sl + 4.0, boss_h, V(hx_ - nut_af / 2 - 2.0, hy_ - nut_af / 2 - sl - 2.0, zb + w))
+    nut_af, nut_t, boss_h = 6.0, 2.8, 3.2                  # M3 nut 5.5 AF x 2.4, printed clearance
+    boss = Part.makeBox(nut_af + 4.0, nut_af / 3 ** 0.5 * 2 + 2 * sl + 4.0, boss_h,
+                        V(hx_ - nut_af / 2 - 2.0, hy_ - nut_af / 3 ** 0.5 - sl - 2.0, zb + w))
     duct = duct.fuse(boss)
-    pocket = Part.makeBox(nut_af, nut_af + 2 * sl, nut_t + 0.01, V(hx_ - nut_af / 2, hy_ - nut_af / 2 - sl, zb + w + boss_h - nut_t))
+    nut_ac = nut_af / 3 ** 0.5 * 2                       # across corners, along the slot (the flats face the slot's sides)
+    pocket = Part.makeBox(nut_af, nut_ac + 2 * sl, nut_t + 0.01, V(hx_ - nut_af / 2, hy_ - nut_ac / 2 - sl, zb + w + boss_h - nut_t))
     screw = Part.makeBox(3.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 1.7, hy_ - 1.7 - sl, zb - 0.01))
     duct = duct.cut([pocket, screw]).removeSplitter()
     return duct
