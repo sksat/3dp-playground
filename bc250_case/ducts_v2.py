@@ -202,8 +202,12 @@ def exhaust_duct():
     boss = Part.makeBox(nut_af + 4.0, nut_af / 3 ** 0.5 * 2 + 2 * sl + 4.0, boss_h,
                         V(hx_ - nut_af / 2 - 2.0, hy_ - nut_af / 3 ** 0.5 - sl - 2.0, zb + w))
     duct = duct.fuse(boss)
-    nut_ac = nut_af / 3 ** 0.5 * 2                       # across corners, along the slot (the flats face the slot's sides)
-    pocket = Part.makeBox(nut_af, nut_ac + 2 * sl, nut_t + 0.01, V(hx_ - nut_af / 2, hy_ - nut_ac / 2 - sl, zb + w + boss_h - nut_t))
+    # a hex socket drawn out along Y by the slot: the nut's flats bear on its sides, its corners sit in the ends
+    rc = nut_af / 3 ** 0.5                               # the socket's corner radius
+    zp = zb + w + boss_h - nut_t
+    pts = [(nut_af / 2, sl + rc / 2), (0, sl + rc), (-nut_af / 2, sl + rc / 2),
+           (-nut_af / 2, -sl - rc / 2), (0, -sl - rc), (nut_af / 2, -sl - rc / 2)]
+    pocket = Part.Face(Part.makePolygon([V(hx_ + x, hy_ + y, zp) for x, y in pts + [pts[0]]])).extrude(V(0, 0, nut_t + 0.01))
     screw = Part.makeBox(3.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 1.7, hy_ - 1.7 - sl, zb - 0.01))
     duct = duct.cut([pocket, screw]).removeSplitter()
     return duct
