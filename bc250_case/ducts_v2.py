@@ -54,11 +54,16 @@ P = dict(
     # (2x8) has its base down to Z 122.8 at X 296.5..301.6, CPU_FAN1 (1x4, a fan plug on it) from Z 128.2. Past
     # the fins' end the straight part's roof ramps down below J4003 (roof top header_roof), so both stay outside
     header_roof=120.5,
-    # the board's rear bracket (bc250.FCStd Rear_bracket): its foot lies on the component face at X 290.5..305.5 up
-    # to Z 4.7, and its tab, bent off the face at the bottom, lies flat at Z 3.7..4.7 out to Y 24.6 with a hole at
-    # (298, 16.6) (read off photos against an AA cell, +-2 mm). The duct's bottom sits on the tab there, held by an M3
-    # from under the tab into a nut in a slot along Y (+-3 mm for the hole's place)
-    bracket=dict(x=(290.5, 305.5), y1=24.6, z=(3.7, 4.7), hole=(298.0, 16.6), slot=3.0),
+    # the board's rear bracket (bc250.FCStd Rear_bracket): its foot lies on the component face at X 290.5..305.5;
+    # its tab, bent off the face at the foot's lower end, lies flat along the board from X 288.6 to 323, out to
+    # Y 13.4, and past the board's end also 4.2 behind it (round a notch the board's end sits in), with a hole at
+    # (315.4, 0.8), in the board's plane 8.4 mm past its end. Measured on a cutting mat (10 mm grid; a homography
+    # from 34 crossings fits them to 0.1 mm), relative to the PCB's end; the floor-photo fit had put the hole 5.6 mm
+    # too far out. Its height is the least sure (Z 5..8 by the photos); the duct clears it to Z 7.5 and the screw
+    # pulls the tab up to it if it sits lower. An M3 x 8 from under the tab into a nut in a slot along Y (+-2 mm)
+    # and a hole along X (+-0.5 mm)
+    bracket=dict(foot_x=(290.5, 305.5), x=(288.6, 323.0), y1=13.4, y_back=-4.2, z=(5.0, 6.0), z_under=7.5,
+                 hole=(315.4, 0.8), slot=2.0),
 )
 
 
@@ -187,18 +192,28 @@ def exhaust_duct():
     slab = xz([(x0r, zi), (x0r + zi - zl, zl), (xb, zl), (xb, hr), (x0r + zi + k - hr, hr), (x0r + k - w, z1 + w),
                (x0r, z1 + w)], y0, y1 + w)
     duct = duct.cut(cut).fuse([slab, Part.makeBox(w, y1 + w - y0, z1 + w - zl, V(xb - w, y0, zl))]).removeSplitter()
-    # over the bracket's tab the bottom is raised to sit on it (clear of the foot on the component face), with a boss
-    # holding an M3 nut in a slot along Y; the screw comes up from under the tab
+    # the bracket's tab lies at the passage's floor, so it gets a pocket of its own: a box round its footprint (its
+    # far side and end walls down to the duct's underside on the floor, its top over the tab), open below (onto the
+    # floor) and towards the foot, so the passage is raised only over the tab's width. The side behind the board's
+    # back face stays open: the duct slides on from the heatsink side and a wall there would sweep through the tab;
+    # the floor closes the pocket from below. A boss on the pocket's top
+    # holds an M3 nut in a slot along Y; the screw comes up from under the tab
     br = P["bracket"]
     bx0, bx1 = br["x"][0] - 1.0, br["x"][1] + 1.0
-    zb = br["z"][1] + 0.2                                # the raised bottom's underside, just over the tab
+    zb = br["z_under"]                                     # the pocket's top, underside
     hx_, hy_ = br["hole"]
     sl = br["slot"]
-    zc = max(zb, z0) + 0.01
-    duct = duct.cut(Part.makeBox(bx1 - bx0, y1 + w - y0 + 2, zc - (z0 - w - 1), V(bx0, y0 - 1, z0 - w - 1)))
     yf = P["pcb_face_y"] + 1.0 + 0.3                     # off the foot (1 mm on the component face)
-    duct = duct.fuse(Part.makeBox(bx1 - bx0, y1 + w - yf, w, V(bx0, yf, zb))).removeSplitter()
-    nut_af, nut_t, boss_h = 6.0, 2.8, 3.2                  # M3 nut 5.5 AF x 2.4, printed clearance
+    yt = br["y1"] + 1.0                                  # the pocket's far side, inside
+    yn = br["y_back"] - 1.0                              # its side behind the board's back face, past the board's end
+    zu = z0 - w                                          # the duct's underside
+    walls = [Part.makeBox(bx1 + w - bx0, w, zb + w - zu, V(bx0, yt, zu)),             # far side
+             Part.makeBox(w, yt + w - (yn - w), zb + w - zu, V(bx1, yn - w, zu)),     # end
+             Part.makeBox(xb - bx0, yt - yf, w, V(bx0, yf, zb)),                       # top, over the board (off the foot)
+             Part.makeBox(bx1 - xb, yt - yn, w, V(xb, yn, zb))]                        # top, past the board's end
+    duct = duct.fuse(walls).cut([Part.makeBox(xb - bx0, yt - (y0 - 1), zb - (zu - 1), V(bx0, y0 - 1, zu - 1)),
+                                 Part.makeBox(bx1 - xb, yt - yn, zb - (zu - 1), V(xb, yn, zu - 1))]).removeSplitter()
+    nut_af, nut_t, boss_h = 6.0, 2.8, 3.6                  # M3 nut 5.5 AF x 2.4, printed clearance
     boss = Part.makeBox(nut_af + 4.0, nut_af / 3 ** 0.5 * 2 + 2 * sl + 4.0, boss_h,
                         V(hx_ - nut_af / 2 - 2.0, hy_ - nut_af / 3 ** 0.5 - sl - 2.0, zb + w))
     duct = duct.fuse(boss)
@@ -208,7 +223,7 @@ def exhaust_duct():
     pts = [(nut_af / 2, sl + rc / 2), (0, sl + rc), (-nut_af / 2, sl + rc / 2),
            (-nut_af / 2, -sl - rc / 2), (0, -sl - rc), (nut_af / 2, -sl - rc / 2)]
     pocket = Part.Face(Part.makePolygon([V(hx_ + x, hy_ + y, zp) for x, y in pts + [pts[0]]])).extrude(V(0, 0, nut_t + 0.01))
-    screw = Part.makeBox(3.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 1.7, hy_ - 1.7 - sl, zb - 0.01))
+    screw = Part.makeBox(4.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 2.2, hy_ - 1.7 - sl, zb - 0.01))
     duct = duct.cut([pocket, screw]).removeSplitter()
     return duct
 
