@@ -1,5 +1,5 @@
 // SteamVR Base Station 2.0 壁掛け台（斜め下向き）
-// steamvr_base_station ライブラリの使用例: 石膏ボードの壁に光 PBST-2（石膏クギで留める止め具）で取り付け、
+// 石膏ボードの壁に光 PBST-2（石膏クギで留める止め具）で取り付け、
 // 底面の 1/4"-20 インサートに下からボルトで固定して、ベースステーションを tilt だけ下に、pan だけ横に向け、
 // roll だけ左右に傾ける
 //
@@ -9,7 +9,7 @@
 //       壁板の下端は棚の一番低いところ（前端の下面）に揃える。側板が壁板に付く下端はそれより浅い（side_below_h）
 //       tilt は部屋の角の天井近くに付けて部屋全体を見る想定で 40°（Valve/HTC の推奨は下向き 30〜45°）。
 //       4 x 3.5m の部屋の角に 1 台付けたとき、プレイ空間での視野の端からの余裕が 40〜45° で最も大きい
-//       （bs2_room_coverage.scad で比較）
+//       （room_coverage.scad で比較）
 // 使用ネジ: 1/4"-20 カメラ用ネジ（頭 φ12 x 3.5、頭の下 10.5、ネジ部 5、マイナス溝）x1。寸法は販売ページの図から
 // 使用止め具: 光 パンチングボード 石膏ボード用止め具セット PBST-2 x2（上側でツメでつないで横に並べる。付属のビス 4.3x16mm で留める）
 // 依存: steamvr_base_station.scad, hikari_pbst2.scad
@@ -64,17 +64,17 @@
 //
 // 組み立ての確認: explode を上げると、各部品が組み付ける向きに離れる（分解図）
 //   止め具は壁に残り、台は壁から離れ、ビスは台の手前に、本体は棚から上に、ボルトは棚の下に、
-//   電源プラグはジャックから抜ける。プリセット（bs2_wall_mount.json）の「分解図」で切り替えられる
+//   電源プラグはジャックから抜ける。プリセット（base_station_wall_mount.json）の「分解図」で切り替えられる
 //
 // roll を付けたときの電源ケーブル: plug_angle = -roll でケーブルは真下に垂れるが、ジャックのある側の側板の
 //   近くを通る。プラグの硬い部分（筒・胴・ブッシュ）は当たらないが、ケーブルは側板に沿って曲がる
 //
 // ビルド:
-//   openscad -o bs2_wall_mount.stl -D 'show_base_station=false' -D 'show_power_plug=false' \
-//     -D 'show_anchors=false' -D 'show_wall=false' -D 'print_orientation=true' bs2_wall_mount.scad
+//   openscad -o base_station_wall_mount.stl -D 'show_base_station=false' -D 'show_power_plug=false' \
+//     -D 'show_anchors=false' -D 'show_wall=false' -D 'print_orientation=true' base_station_wall_mount.scad
 
-use <../steamvr_base_station.scad>
-use <../../hikari_pbst2/hikari_pbst2.scad>
+use <../steamvr_base_station/steamvr_base_station.scad>
+use <../hikari_pbst2/hikari_pbst2.scad>
 
 /* [表示設定] */
 show_mount = true;         // 壁掛け台（印刷対象）

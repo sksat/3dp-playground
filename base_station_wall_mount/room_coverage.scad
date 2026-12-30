@@ -1,5 +1,5 @@
 // SteamVR Base Station 2.0 の照射範囲の比較（部屋のモデル）
-// steamvr_base_station ライブラリの使用例: 壁掛け台（bs2_wall_mount.scad）で部屋の角の天井近くに 1 台付けたときに、
+// 壁掛け台（base_station_wall_mount.scad）で部屋の角の天井近くに 1 台付けたときに、
 // 視野が部屋のどこに届くかを tilt ごとに比べる
 //
 // 外形: 部屋 4000mm x 3500mm x 2400mm（compare = true で tilt_1〜tilt_4 の 4 部屋を横に並べる）
@@ -20,12 +20,12 @@
 //
 // SolidCraft で見る: part で部品を 1 つずつ STL に書き出し（lit, unlit, volume, volume_10, volume_20, station,
 //   frame, label）、file.insert_mesh で読み込んで部品ごとに色を付ける（volume は内側ほど濃い半透明に）
-//   openscad -D 'part="lit"' -o models/room_coverage/lit.stl bs2_room_coverage.scad
+//   openscad -D 'part="lit"' -o models/room_coverage/lit.stl room_coverage.scad
 //
 // ビルド（画像）:
-//   openscad -o coverage.png --render --imgsize=2400,1000 --camera=10250,1500,900,60,0,20,23000 bs2_room_coverage.scad
+//   openscad -o coverage.png --render --imgsize=2400,1000 --camera=10250,1500,900,60,0,20,23000 room_coverage.scad
 
-use <../steamvr_base_station.scad>
+use <../steamvr_base_station/steamvr_base_station.scad>
 
 /* [比較] */
 compare = true;            // true: tilt_1〜tilt_4 の部屋を並べる、false: tilt の部屋 1 つ

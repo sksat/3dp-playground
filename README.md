@@ -19,6 +19,12 @@
 
 各ライブラリの詳細は `library_name/README.md` を参照。
 
+## OpenSCAD モデル
+
+| モデル | 説明 |
+|-------|------|
+| [base_station_wall_mount](base_station_wall_mount/) | SteamVR Base Station 2.0 の壁掛け台（斜め下向き、光 PBST-2 で石膏ボードに留める） |
+
 ## FreeCAD モデル
 
 | モデル | 説明 |
