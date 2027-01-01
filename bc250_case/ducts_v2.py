@@ -16,6 +16,7 @@
 #   Prints standing on the fan flange: the widening walls lean at 59 deg or steeper, the rest is vertical.
 #
 # Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes print/duct_exhaust_v2.FCStd.
+import math
 import os
 import uuid
 
@@ -62,6 +63,19 @@ P = dict(
     # too far out. Its height is the least sure (Z 5..8 by the photos); the duct clears it to Z 7.5 and the screw
     # pulls the tab up to it if it sits lower. An M3 x 8 from under the tab into a nut in a slot along Y (+-2 mm)
     # and a hole along X (+-0.5 mm)
+    # the heatsink base plate's screw ear at the fins' end by J4003, and its strip past the top fin (bc250.FCStd
+    # Heatsink_ear, fitted to photos 2027-01-01): case X 273..296.58 (the ear from 287), case Z 110.63..125.58, front
+    # corners r 2.01 / r 9.36, the plate at case Y 3.37..4.63, an M3 pan head (r 2.75, top Y 6.63) at (290.5, 117.5).
+    # The duct's edges along the board stand clear of it
+    ear=dict(x=(273.0, 296.58), z=(110.63, 125.58), r=(2.01, 9.36), y=(3.37, 4.63), head=(290.5, 117.5, 2.75, 6.63),
+             gap=0.3, cap_wall=1.2),
+    # the board's small parts along the duct's edges (bc250.FCStd SMD_parts: up to 1.4 tall, PQX26, CPD60, PQ70 ...):
+    # the edges on the board stand this far off it
+    parts_clear=3.2,
+    # under the fins' lower part (case Z below notch_z) the fins stop at X 242 for the battery, so their air comes
+    # out into an open notch before the duct's mouth at X 281: the duct's heatsink-side wall and its bottom run back
+    # over it to the fins there, overlapping them by the usual overlap
+    notch_x=242.0, notch_z=32.0,
     bracket=dict(foot_x=(290.5, 305.5), x=(288.6, 323.0), y1=13.4, y_back=-4.2, z=(5.0, 6.0), z_under=7.5,
                  hole=(315.4, 0.8), slot=2.0),
 )
@@ -117,7 +131,10 @@ def exhaust_section(t):
     ey0, ey1, ez0, ez1 = yc - ro, yc + ro, P["fan_zc"] - ro, P["fan_zc"] + ro
     a, b, ru = P["flare"]
     u = ease(t, a, b)
-    ya, yb_, za, zb = y0 + (ey0 - y0) * u, y1 + (ey1 - y1) * u, z0 + (ez0 - z0) * u, z1 + (ez1 - z1) * u
+    # the top starts at the low roof under J4003 (the straight part's roof ramps down to it past the fins) and eases
+    # up from there, so the roof leaves J4003 on a curve instead of a step (2027-01-01)
+    zt = P["header_roof"] - P["wall"]
+    ya, yb_, za, zb = y0 + (ey0 - y0) * u, y1 + (ey1 - y1) * u, z0 + (ez0 - z0) * u, zt + (ez1 - zt) * u
     half = min(yb_ - ya, zb - za) / 2
     r = P["r_in"][0] + (half - P["r_in"][0]) * smooth(min(1.0, u / ru))
     return xb + (xf - xb) * t, ya, yb_, za, zb, r
@@ -176,22 +193,40 @@ def exhaust_duct():
     flange = flange.cut([Part.makeCylinder(P["fan_hole"] / 2, t + 2, V(xf - t - 1, yc + dy, P["fan_zc"] + dz), V(1, 0, 0))
                          for dy in (-s, s) for dz in (-s, s)])
     duct = straight.fuse([widen, flange]).removeSplitter()
+    # over the notch in the fins' lower part: the heatsink-side wall and the bottom run back to the fins' outlet there
+    xn = P["notch_x"] - P["overlap"]
+    duct = duct.fuse([Part.makeBox(xs - xn + 0.01, w, P["notch_z"] + P["overlap"] - (z0 - w), V(xn, y1, z0 - w)),
+                      Part.makeBox(xs - xn + 0.01, y1 + w - y0, w, V(xn, y0, z0 - w))]).removeSplitter()
     # the floor's board-rail lip (floor_v2: up to X 286, Y 4, Z 5.3) runs under the part that reaches over the heatsink
     lx, ly, lz = P["rail_lip"]
-    duct = duct.cut(Part.makeBox(lx + 0.3 - (xs - 1), ly + 0.3 - (y0 - 1), lz + 0.3, V(xs - 1, y0 - 1, 0)))
+    duct = duct.cut(Part.makeBox(lx + 0.3 - (xn - 1), ly + 0.3 - (y0 - 1), lz + 0.3, V(xn - 1, y0 - 1, 0)))
     # the roof past the fins steps down under J4003, on a 45 deg ramp from the fins' end (a ledge would hang 5.5 mm
-    # out as the duct prints on its flange), and a plate closes it up again where the widening part starts. The duct
+    # out as the duct prints on its flange); the widening part's top then rises from that low roof on a curve. The duct
     # goes onto the board from the heatsink side: slid on along X, the ramp would meet J4003
     hr = P["header_roof"]
     x0r, zi = P["fin_x1"] + g, z1                       # the ramp starts at the fins' end, from the roof's inside
-    k = w * 2 ** 0.5                                     # the ramp's thickness, measured along Z
     def xz(pts, y_from, y_to):
         return Part.Face(Part.makePolygon([V(x, y_from, z) for x, z in pts + [pts[0]]])).extrude(V(0, y_to - y_from, 0))
     zl = hr - w                                          # the low roof's inside
-    cut = xz([(x0r, zi), (x0r + zi - zl, zl), (xb + 0.01, zl), (xb + 0.01, z1 + w + 5), (x0r, z1 + w + 5)], y0 - 1, y1 + w + 1)
-    slab = xz([(x0r, zi), (x0r + zi - zl, zl), (xb, zl), (xb, hr), (x0r + zi + k - hr, hr), (x0r + k - w, z1 + w),
-               (x0r, z1 + w)], y0, y1 + w)
-    duct = duct.cut(cut).fuse([slab, Part.makeBox(w, y1 + w - y0, z1 + w - zl, V(xb - w, y0, zl))]).removeSplitter()
+    # the drop is an S (smoothstep) rather than a flat 45 deg ramp, tangent to the roof at the fins' end and to the
+    # low roof before J4003 (2027-01-01): long enough that it nowhere leans past 45 deg, which the print (on the
+    # flange, the roof rising towards the top) needs
+    drop = zi - zl
+    lr = 1.5 * drop + 0.05                               # smoothstep's steepest slope is 1.5 x the mean
+    def roof_in(x):
+        t = min(1.0, max(0.0, (x - x0r) / lr))
+        return zi - drop * t * t * (3 - 2 * t)
+    xs_ = [x0r + lr * i / 24 for i in range(25)]
+    inner_c = [(x, roof_in(x)) for x in xs_]
+    def normal_off(i):
+        x, z = inner_c[i]
+        xa, za = inner_c[max(i - 1, 0)]; xb_, zb_ = inner_c[min(i + 1, len(inner_c) - 1)]
+        tx, tz = xb_ - xa, zb_ - za; n = math.hypot(tx, tz)
+        return (x - tz / n * w, z + tx / n * w)          # outwards: up, and forward where the roof falls
+    outer_c = [normal_off(i) for i in range(len(inner_c))]
+    cut = xz(inner_c + [(xb + 0.01, zl), (xb + 0.01, z1 + w + 5), (x0r, z1 + w + 5)], y0 - 1, y1 + w + 1)
+    slab = xz(inner_c + [(xb, zl), (xb, hr)] + outer_c[::-1] + [(x0r, z1 + w)], y0, y1 + w)
+    duct = duct.cut(cut).fuse(slab).removeSplitter()
     # the bracket's tab lies at the passage's floor, so it gets a pocket of its own: a box round its footprint (its
     # far side and end walls down to the duct's underside on the floor, its top over the tab), open below (onto the
     # floor) and towards the foot, so the passage is raised only over the tab's width. The side behind the board's
@@ -230,6 +265,39 @@ def exhaust_duct():
     pocket = pocket.fuse(Part.makeBox(nut_af, hy_ + 0.01 - (-30.0), nut_t + 0.01, V(hx_ - nut_af / 2, -30.0, zp)))
     screw = Part.makeBox(4.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 2.2, hy_ - 1.7 - sl, zb - 0.01))
     duct = duct.cut([pocket, screw]).removeSplitter()
+    # the edges that run on the board along the top stand clear of the small parts there; the heatsink's ear, which
+    # reaches out past the roof there, gets a cap of its own: walls round its outline (clear of it by gap) from just
+    # over the small parts up to a lid over the ear and its screw head, so the passage stays closed round it but for
+    # the slit over the parts along the board
+    e = P["ear"]; gp = e["gap"]; pc = P["parts_clear"]
+    def ear_prof(off):
+        (ex0, ex1), (ez0_, ez1_), (era, erb) = e["x"], e["z"], e["r"]
+        ea, eb = era + off, erb + off
+        ex0, ex1, ez0_, ez1_ = ex0 - off, ex1 + off, ez0_ - off, ez1_ + off
+        prof = [(ex0, ez1_), (ex1 - eb, ez1_)] + [(ex1 - eb + eb * math.cos(a), ez1_ - eb + eb * math.sin(a))
+                                                  for a in [math.pi / 2 - i * math.pi / 32 for i in range(1, 17)]]
+        prof += [(ex1 - ea + ea * math.cos(a), ez0_ + ea + ea * math.sin(a)) for a in [-i * math.pi / 16 for i in range(1, 9)]]
+        return prof + [(ex0, ez0_)]
+    def ear_body(off, y_from, y_to, head_extra):
+        prof = ear_prof(off)
+        body = Part.Face(Part.makePolygon([V(x, y_from, z) for x, z in prof + [prof[0]]])).extrude(V(0, y_to - y_from, 0))
+        hx, hz, hr_, hy = e["head"]
+        return body.fuse(Part.makeCylinder(hr_ + off + 0.3, hy + head_extra - y_from, V(hx, y_from, hz), V(0, 1, 0)))
+    yt = e["y"][1] + gp                                  # over the ear
+    inner = ear_body(gp, y0 - 1, yt, gp)
+    cw = e["cap_wall"]                                   # thinner than the duct's walls: CPU_FAN1 and J4003 stand close
+    outer = ear_body(gp + cw, pc, yt + cw, gp + cw)
+    # only where it stands outside the passage: past the roof (the sleeve's over the fins, the ramp, the low roof)
+    past_roof = xz([(x0r - P["overlap"] - 20, z1)] + inner_c + [(xb + 0.01, zl),
+                    (xb + 0.01, z1 + w + 10), (x0r - P["overlap"] - 20, z1 + w + 10)], y0 - 1, y1 + w + 1)
+    cap = outer.cut(inner).common(past_roof)
+    # the roof over the fins runs back with the cap to its end, so the strip's cap closes into it instead of
+    # standing off the heatsink on its own
+    xr = e["x"][0] - gp - cw
+    roof_back = Part.makeBox(xs - xr + 0.01, y1 + w - y0, w, V(xr, y0, z1))
+    duct = duct.fuse([cap, roof_back])
+    duct = duct.cut(Part.makeBox(xb - (xr - 1) + 1, pc - (y0 - 1), (z1 + w + 1) - (zl - 1), V(xr - 1, y0 - 1, zl - 1)))
+    duct = duct.cut(inner).removeSplitter()
     return duct
 
 
