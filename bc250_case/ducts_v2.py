@@ -223,6 +223,11 @@ def exhaust_duct():
     pts = [(nut_af / 2, sl + rc / 2), (0, sl + rc), (-nut_af / 2, sl + rc / 2),
            (-nut_af / 2, -sl - rc / 2), (0, -sl - rc), (nut_af / 2, -sl - rc / 2)]
     pocket = Part.Face(Part.makePolygon([V(hx_ + x, hy_ + y, zp) for x, y in pts + [pts[0]]])).extrude(V(0, 0, nut_t + 0.01))
+    # the hole is in the board's plane, so past the board's end the duct's side wall stands right over the socket and
+    # a nut could not be dropped in from above (2027-01-01). It slides in instead from behind the board's back face,
+    # through a slot the nut's width along -Y out of the boss; the screw, pulling it down onto the socket's floor,
+    # keeps it there
+    pocket = pocket.fuse(Part.makeBox(nut_af, hy_ + 0.01 - (-30.0), nut_t + 0.01, V(hx_ - nut_af / 2, -30.0, zp)))
     screw = Part.makeBox(4.4, 3.4 + 2 * sl, w + boss_h, V(hx_ - 2.2, hy_ - 1.7 - sl, zb - 0.01))
     duct = duct.cut([pocket, screw]).removeSplitter()
     return duct
