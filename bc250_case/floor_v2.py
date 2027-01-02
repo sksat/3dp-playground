@@ -90,15 +90,17 @@ SCREWS = dict(
 )
 
 
-# mounting points for whatever stands in the floor's free space (the cable guard, cable_guard_v2.py, is the first):
+# mounting points for whatever stands in the floor's free space (the cable guard, cable_guard_v2.py, is the first),
+# on both sides of the board:
 # a 25 mm grid of M3 nuts pressed into hex pockets in the floor's underside, under round pads that thicken the floor to
 # 6 mm. A part screws down into any of them from above (M3 x 10 through a 4 mm foot). Points are dropped where a pad
-# would meet anything already on the floor, a seam or a dovetail of either profile, so the grid, written to
-# floor_grid.json, is the same for every printer
+# would meet anything already on the floor, a seam or a dovetail of either profile, or where anything in the case (the
+# board, the ducts, the fans, the PSU) comes within free_h of the pad's top, so the grid, written to floor_grid.json,
+# is the same for every printer
 GRID = dict(
     pitch=25.0, origin=(12.5, -12.5),        # off the seams across X (150, 200, 285) but for one point at 287.5
-    x=(150.0, 395.0), y=(-100.0, -5.0),      # past the PSU, on the -Y side of the board
-    pad_d=11.0, pad_h=3.0, keep=1.0,
+    x=(0.0, 424.0), y=(-103.4, 100.6),       # the whole inside; what is in the way drops points
+    pad_d=11.0, pad_h=3.0, keep=1.0, free_h=10.0,
     nut_clr=0.15,                             # pressed in, so a nut stays when its screw is out
 )
 GRID_FILE = os.path.join(HERE, "floor_grid.json")
@@ -113,9 +115,9 @@ def grid_candidates():
     return [(x, y) for y in ys for x in xs]
 
 
-def grid_points(bases):
+def grid_points(bases, obstacles=()):
     """The candidates whose pad, grown by keep, stays clear of what stands on each floor in bases (profile -> shape,
-    without the grid) and of every profile's seams and dovetails."""
+    without the grid) and of every profile's seams and dovetails, with free_h above it clear of obstacles."""
     r = GRID["pad_d"] / 2 + GRID["keep"]
     blockers = []
     for prof in bases:
@@ -135,8 +137,25 @@ def grid_points(bases):
         pad = cyl((x, y, 0.01), 2 * r, GRID["pad_h"] + GRID["keep"], (0, 0, 1))
         if any(sh.common(pad).Volume > 1e-3 for sh in bases.values()) or any(b.common(pad).Volume > 1e-3 for b in blockers):
             continue
+        room = cyl((x, y, 0.01), 2 * r, GRID["pad_h"] + GRID["free_h"], (0, 0, 1))
+        if any(o.BoundBox.intersect(room.BoundBox) and o.common(room).Volume > 1e-3 for o in obstacles):
+            continue
         pts.append((x, y))
     return pts
+
+
+def _case_contents():
+    """The board's parts, the fans and the PSU, placed as in layout_v2.FCStd."""
+    lay = App.openDocument(os.path.join(HERE, "layout_v2.FCStd"), hidden=True)
+    out = [lay.getObject(n).Shape.copy() for n in ("Fan_intake", "Fan_end", "ATX_PSU")]
+    board = lay.getObject("BC250")
+    for o in board.LinkedObject.Document.Objects:
+        if o.TypeId.startswith("Part::") and not o.Shape.isNull():
+            s = o.Shape.copy()
+            s.transformShape(board.Placement.toMatrix())
+            if s.BoundBox.XLength < 1000:
+                out.append(s)
+    return out
 
 
 def add_grid(floor, pts):
@@ -165,11 +184,12 @@ def load_grid():
 def _pad_under(shape, z_cut, z_top):
     """A pad from the floor to z_top under the footprint of shape's lowest part, read off a cut at z_cut."""
     faces = [Part.Face(w) for w in shape.slice(V(0, 0, 1), z_cut)]
-    pad = faces[0].extrude(V(0, 0, 1))
+    for f in faces:
+        f.translate(V(0, 0, -z_cut - 0.01))
+    # the whole height: until 2027-01-02 this extruded 1 mm, and the pads stopped at Z 1, well short of the ducts
+    pad = faces[0].extrude(V(0, 0, z_top + 0.01))
     for f in faces[1:]:
-        pad = pad.fuse(f.extrude(V(0, 0, 1)))
-    pad.translate(V(0, 0, -z_cut))
-    pad = pad.common(box(-1000, -1000, -0.01, 1000, 1000, z_top))
+        pad = pad.fuse(f.extrude(V(0, 0, z_top + 0.01)))
     return pad
 
 
@@ -273,8 +293,9 @@ def tray(ducts=None, profile="a1mini"):
     # that locate the funnel (into holes in its bottom plate, ducts_v2.PI)
     if ducts:
         body, exhaust = ducts
-        top = 2.5 - P["pad_gap"]
-        floor = floor.fuse([_pad_under(body, 3.5, top), _pad_under(exhaust, 3.05, top)] +
+        top = body.BoundBox.ZMin - P["pad_gap"]
+        floor = floor.fuse([_pad_under(body, 3.5, top),
+                            _pad_under(exhaust, exhaust.BoundBox.ZMin + 0.05, exhaust.BoundBox.ZMin - P["pad_gap"])] +
                            [cyl((x, y, -0.01), ducts_v2.PI["pin_d"], 4.5 - 0.1, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]] +
                            [cyl((x, y, -0.01), 8.0, top, (0, 0, 1)) for x, y in ducts_v2.PI["pins"]])   # fills the pad's hole
     return floor.removeSplitter()
@@ -398,7 +419,7 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
         return d.getObject("Body").Shape
     ducts = (part("duct_intake_v2"), part("duct_exhaust_v2"))
     bases = {prof: tray(ducts, prof) for prof in PROFILES}   # the screws into the rims sit where that printer's walls put them
-    pts = grid_points(bases)
+    pts = grid_points(bases, list(ducts) + _case_contents())
     import json
     with open(GRID_FILE, "w") as f:
         json.dump({"pitch": GRID["pitch"], "points": pts}, f, indent=1)
