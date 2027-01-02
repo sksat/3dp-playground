@@ -90,6 +90,38 @@ SCREWS = dict(
 )
 
 
+# the wall that keeps the PSU's cables off the board's backplate (cable_guard_v2.py; the backplate, X 17..302.5 and
+# Y -4.5..-2, is bare past the PSU, X 143). It stands on square bosses on the floor, screwed from above into nuts slid in
+# from the cable side. The bosses keep off the floor's joints in both profiles: the P3C's at Y -25 (X 199.5..212.2),
+# the A1 mini's X joints at Y -30 (to X 166 and from X 279) and the tongues across its Y seam (to Y -15.9)
+GUARD = dict(
+    x=(144.0, 305.0), y=(-11.2, -8.2), z=(2.6, 128.0),   # the plate: 3.7 mm off the backplate, above the floor's bands
+    base_x0=165.0, base_y0=-27.0, base_z=(8.0, 13.0),    # the foot along its cable side, on the bosses
+    screws=(172.0, 190.0, 225.0, 255.0, 272.0), screw_y=-21.35,
+    boss=(11.0, (-26.5, -16.2)), nut_z=2.5,
+)
+
+
+def guard_bosses():
+    """The bosses the cable guard stands on, with the screws' holes and the nuts' slots (from -Y) cut."""
+    bw, (by0, by1) = GUARD["boss"]
+    z1 = GUARD["base_z"][0]
+    af = P["nut_af"] + P["nut_clr"]
+    nt = P["nut_t"] + 0.5
+    import math
+    rc = af / math.sqrt(3)
+    shapes, cuts = [], []
+    for x in GUARD["screws"]:
+        y = GUARD["screw_y"]
+        shapes.append(box(x - bw / 2, by0, 0.0, x + bw / 2, by1, z1))
+        z0 = GUARD["nut_z"]
+        hexf = Part.Face(Part.makePolygon([V(x + rc * math.sin(math.radians(a)), y + rc * math.cos(math.radians(a)), z0)
+                                           for a in range(0, 361, 60)]))      # a corner towards -Y: flats along the slot
+        cuts += [cyl((x, y, 0.5), P["m3_clear"], z1, (0, 0, 1)), hexf.extrude(V(0, 0, nt)),
+                 box(x - af / 2, by0 - 1.0, z0, x + af / 2, y, z0 + nt)]
+    return shapes, cuts
+
+
 def _pad_under(shape, z_cut, z_top):
     """A pad from the floor to z_top under the footprint of shape's lowest part, read off a cut at z_cut."""
     faces = [Part.Face(w) for w in shape.slice(V(0, 0, 1), z_cut)]
@@ -196,6 +228,8 @@ def tray(ducts=None, profile="a1mini"):
                  nut_pocket(tuple(nut_c), n, P["nut_t"] + 0.5, drop=th + rh + 1.0 - zb)]
     inside = box(ix0 + g, iy0 + g, -1.0, ix1 - g, iy1 - g, big)      # a boss at a corner stops short of the other wall
     floor = floor.fuse([b.common(inside) for b in bosses]).cut(cuts)
+    gb, gc = guard_bosses()
+    floor = floor.fuse(gb).cut(gc)
 
     # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3), and the pins
     # that locate the funnel (into holes in its bottom plate, ducts_v2.PI)
