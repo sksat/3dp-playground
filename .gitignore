@@ -12,3 +12,4 @@ bc250_case/guide/
 
 # SolidCraft のロックファイル（開いているホスト名・ユーザー名を含む）
 .~*.sc.lock
+bc250_case/cfd/runs/
