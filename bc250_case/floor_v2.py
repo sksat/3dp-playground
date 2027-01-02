@@ -90,39 +90,76 @@ SCREWS = dict(
 )
 
 
-# the wall that keeps the PSU's cables off the board's backplate (cable_guard_v2.py; the backplate, X 17..302.5 and
-# Y -4.5..-2, is bare past the PSU, X 143). It stands between the PSU's two columns of sockets (Y -62.5..-51.5 and
-# -42.5..-31.5), some 40 mm off the backplate: 3.7 mm (the first try) left the plate itself against the hot face. The
-# inner column's leads, the 8-pin to the board among them, run behind it. It stands on square bosses on the floor,
-# screwed from above into nuts slid in from the cable side. The bosses keep off the floor's joints in both profiles:
-# the P3C's at Y -60 (X 199.5..212.2) and the A1 mini's X joints at Y -75 and -30
-GUARD = dict(
-    x=(144.0, 305.0), y=(-47.0, -44.0), z=(2.6, 128.0),  # the plate, above the floor's bands
-    stop=(143.0, 149.0, 15.5),                           # notched over the PSU's stop (X 143.5..148.5, to Z 15)
-    base_x0=165.0, base_y0=-63.0, base_z=(8.0, 13.0),    # the foot along its cable side, on the bosses
-    screws=(172.0, 190.0, 225.0, 255.0, 272.0), screw_y=-57.15,
-    boss=(11.0, (-62.3, -52.0)), nut_z=2.5,
+# mounting points for whatever stands in the floor's free space (the cable guard, cable_guard_v2.py, is the first):
+# a 25 mm grid of M3 nuts pressed into hex pockets in the floor's underside, under round pads that thicken the floor to
+# 6 mm. A part screws down into any of them from above (M3 x 10 through a 4 mm foot). Points are dropped where a pad
+# would meet anything already on the floor, a seam or a dovetail of either profile, so the grid, written to
+# floor_grid.json, is the same for every printer
+GRID = dict(
+    pitch=25.0, origin=(12.5, -12.5),        # off the seams across X (150, 200, 285) but for one point at 287.5
+    x=(150.0, 395.0), y=(-100.0, -5.0),      # past the PSU, on the -Y side of the board
+    pad_d=11.0, pad_h=3.0, keep=1.0,
+    nut_clr=0.15,                             # pressed in, so a nut stays when its screw is out
 )
+GRID_FILE = os.path.join(HERE, "floor_grid.json")
 
 
-def guard_bosses():
-    """The bosses the cable guard stands on, with the screws' holes and the nuts' slots (from -Y) cut."""
-    bw, (by0, by1) = GUARD["boss"]
-    z1 = GUARD["base_z"][0]
-    af = P["nut_af"] + P["nut_clr"]
-    nt = P["nut_t"] + 0.5
+def grid_candidates():
+    p, (ox, oy) = GRID["pitch"], GRID["origin"]
+    (x0, x1), (y0, y1) = GRID["x"], GRID["y"]
     import math
+    xs = [ox + p * k for k in range(math.ceil((x0 - ox) / p), math.floor((x1 - ox) / p) + 1)]
+    ys = [oy + p * k for k in range(math.ceil((y0 - oy) / p), math.floor((y1 - oy) / p) + 1)]
+    return [(x, y) for y in ys for x in xs]
+
+
+def grid_points(bases):
+    """The candidates whose pad, grown by keep, stays clear of what stands on each floor in bases (profile -> shape,
+    without the grid) and of every profile's seams and dovetails."""
+    r = GRID["pad_d"] / 2 + GRID["keep"]
+    blockers = []
+    for prof in bases:
+        Q = PROFILES[prof]
+        for sx in Q["x"]:
+            for row in Q["x_joints"][sx]:
+                blockers += [_dovetail((sx, yc), 0, -P["wall"], SPLIT["band_z"] + P["wall"], SPLIT["dovetail_clr"], 1.0) for yc in row]
+        if Q["y"] is not None:
+            for col in Q["y_joints"]:
+                blockers += [_dovetail((xc, Q["y"]), -90, -P["wall"], SPLIT["band_z"] + P["wall"], SPLIT["dovetail_clr"], 1.0) for xc in col]
+    pts = []
+    for x, y in grid_candidates():
+        if any(abs(x - sx) < r for prof in bases for sx in PROFILES[prof]["x"]):
+            continue
+        if any(PROFILES[prof]["y"] is not None and abs(y - PROFILES[prof]["y"]) < r for prof in bases):
+            continue
+        pad = cyl((x, y, 0.01), 2 * r, GRID["pad_h"] + GRID["keep"], (0, 0, 1))
+        if any(sh.common(pad).Volume > 1e-3 for sh in bases.values()) or any(b.common(pad).Volume > 1e-3 for b in blockers):
+            continue
+        pts.append((x, y))
+    return pts
+
+
+def add_grid(floor, pts):
+    """Pads, nut pockets and holes at those of pts that are on floor (a piece or the whole). Added after the split:
+    the floor is thickened round the joints there, which would fill the pockets."""
+    import math
+    pts = [(x, y) for x, y in pts if floor.common(cyl((x, y, -P["wall"] + 0.5), 1.0, 1.0, (0, 0, 1))).Volume > 1e-3]
+    af = P["nut_af"] + GRID["nut_clr"]
     rc = af / math.sqrt(3)
-    shapes, cuts = [], []
-    for x in GUARD["screws"]:
-        y = GUARD["screw_y"]
-        shapes.append(box(x - bw / 2, by0, 0.0, x + bw / 2, by1, z1))
-        z0 = GUARD["nut_z"]
-        hexf = Part.Face(Part.makePolygon([V(x + rc * math.sin(math.radians(a)), y + rc * math.cos(math.radians(a)), z0)
-                                           for a in range(0, 361, 60)]))      # a corner towards -Y: flats along the slot
-        cuts += [cyl((x, y, 0.5), P["m3_clear"], z1, (0, 0, 1)), hexf.extrude(V(0, 0, nt)),
-                 box(x - af / 2, by0 - 1.0, z0, x + af / 2, y, z0 + nt)]
-    return shapes, cuts
+    w, h = P["wall"], P["nut_t"] + 0.2
+    pads, cuts = [], []
+    for x, y in pts:
+        pads.append(cyl((x, y, -0.01), GRID["pad_d"], GRID["pad_h"] + 0.01, (0, 0, 1)))
+        hexf = Part.Face(Part.makePolygon([V(x + rc * math.cos(math.radians(a)), y + rc * math.sin(math.radians(a)), -w - 0.01)
+                                           for a in range(30, 391, 60)]))
+        cuts += [hexf.extrude(V(0, 0, h + 0.01)), cyl((x, y, -w), P["m3_clear"], w + GRID["pad_h"] + 1.0, (0, 0, 1))]
+    return floor.fuse(pads).cut(cuts).removeSplitter()
+
+
+def load_grid():
+    import json
+    with open(GRID_FILE) as f:
+        return [tuple(p) for p in json.load(f)["points"]]
 
 
 def _pad_under(shape, z_cut, z_top):
@@ -231,8 +268,6 @@ def tray(ducts=None, profile="a1mini"):
                  nut_pocket(tuple(nut_c), n, P["nut_t"] + 0.5, drop=th + rh + 1.0 - zb)]
     inside = box(ix0 + g, iy0 + g, -1.0, ix1 - g, iy1 - g, big)      # a boss at a corner stops short of the other wall
     floor = floor.fuse([b.common(inside) for b in bosses]).cut(cuts)
-    gb, gc = guard_bosses()
-    floor = floor.fuse(gb).cut(gc)
 
     # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3), and the pins
     # that locate the funnel (into holes in its bottom plate, ducts_v2.PI)
@@ -362,7 +397,14 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
             App.openDocument(p, hidden=True)
         return d.getObject("Body").Shape
     ducts = (part("duct_intake_v2"), part("duct_exhaust_v2"))
-    shape = tray(ducts)                                    # the whole floor, with the A1 mini's screw positions
+    bases = {prof: tray(ducts, prof) for prof in PROFILES}   # the screws into the rims sit where that printer's walls put them
+    pts = grid_points(bases)
+    import json
+    with open(GRID_FILE, "w") as f:
+        json.dump({"pitch": GRID["pitch"], "points": pts}, f, indent=1)
+    print("grid points", len(pts), "of", len(grid_candidates()))
+    wholes = {prof: add_grid(sh, pts) for prof, sh in bases.items()}
+    shape = wholes["a1mini"]                               # the whole floor, with the A1 mini's screw positions
     doc = next((d for d in App.listDocuments().values() if os.path.abspath(d.FileName) == path), None)
     if doc is None:
         doc = App.newDocument("floor_v2")
@@ -379,8 +421,8 @@ def write(path=os.path.join(HERE, "floor_v2.FCStd"), profiles=tuple(PROFILES)):
     for prof in profiles:
         out = os.path.join(HERE, PROFILES[prof]["out"])
         os.makedirs(out, exist_ok=True)
-        whole = shape if prof == "a1mini" else tray(ducts, prof)   # the inserts sit where that printer's walls screw
-        for name, sh in split(whole, prof).items():
+        for name, sh in split(bases[prof], prof).items():
+            sh = add_grid(sh, pts)
             ducts_v2._save(out, name, sh)
             report(prof, name, sh)
     return doc
