@@ -91,14 +91,17 @@ SCREWS = dict(
 
 
 # the wall that keeps the PSU's cables off the board's backplate (cable_guard_v2.py; the backplate, X 17..302.5 and
-# Y -4.5..-2, is bare past the PSU, X 143). It stands on square bosses on the floor, screwed from above into nuts slid in
-# from the cable side. The bosses keep off the floor's joints in both profiles: the P3C's at Y -25 (X 199.5..212.2),
-# the A1 mini's X joints at Y -30 (to X 166 and from X 279) and the tongues across its Y seam (to Y -15.9)
+# Y -4.5..-2, is bare past the PSU, X 143). It stands between the PSU's two columns of sockets (Y -62.5..-51.5 and
+# -42.5..-31.5), some 40 mm off the backplate: 3.7 mm (the first try) left the plate itself against the hot face. The
+# inner column's leads, the 8-pin to the board among them, run behind it. It stands on square bosses on the floor,
+# screwed from above into nuts slid in from the cable side. The bosses keep off the floor's joints in both profiles:
+# the P3C's at Y -60 (X 199.5..212.2) and the A1 mini's X joints at Y -75 and -30
 GUARD = dict(
-    x=(144.0, 305.0), y=(-11.2, -8.2), z=(2.6, 128.0),   # the plate: 3.7 mm off the backplate, above the floor's bands
-    base_x0=165.0, base_y0=-27.0, base_z=(8.0, 13.0),    # the foot along its cable side, on the bosses
-    screws=(172.0, 190.0, 225.0, 255.0, 272.0), screw_y=-21.35,
-    boss=(11.0, (-26.5, -16.2)), nut_z=2.5,
+    x=(144.0, 305.0), y=(-47.0, -44.0), z=(2.6, 128.0),  # the plate, above the floor's bands
+    stop=(143.0, 149.0, 15.5),                           # notched over the PSU's stop (X 143.5..148.5, to Z 15)
+    base_x0=165.0, base_y0=-63.0, base_z=(8.0, 13.0),    # the foot along its cable side, on the bosses
+    screws=(172.0, 190.0, 225.0, 255.0, 272.0), screw_y=-57.15,
+    boss=(11.0, (-62.3, -52.0)), nut_z=2.5,
 )
 
 
