@@ -32,7 +32,7 @@ V = App.Vector
 P, SCREWS, box, cyl = F.P, F.SCREWS, F.box, F.cyl
 
 W = dict(
-    top_rim=(7.0, 10.0),
+    top_rim=(7.0, 16.0),                # Z 168..184: the walls' top screws (Z 174) and their nuts below the top's lip
     band_z=178.0, seam_gap=0.2,          # the top plate thickened 6 mm round each joint
     dovetail_clr=0.15,                  # tapered like the floor's (floor_v2.SPLIT), narrow end up
     clamps=((33.0, 38.5, 125.0), (207.5, 223.5, 147.0)),   # v1: X range and the edge height under each clamp
@@ -56,7 +56,7 @@ PROFILES = {
         top_y_joints=((50.0, 110.0), (180.0, 240.0), (320.0, 380.0)),   # per column: X of the joints across the Y seam
     ),
     "p3c": dict(
-        py_seams=(210.0,), ny_seams=(225.0,),               # off the screws into the printed floors' inserts (+Y 170/250, -Y 110/250)
+        py_seams=(230.0,), ny_seams=(235.0,),               # past the floor's seam (200) with a screw either side (floor_v2)
         top_x=(180.0,), top_y=None,                         # floor: 200; the whole width fits, end walls in one piece
         top_x_joints=((-80.0, -40.0, 40.0, 80.0),),
         top_y_joints=(),
@@ -103,6 +103,7 @@ def build(profile="a1mini"):
     outer = box(ix0 - w, iy0 - w, -w, ix1 + w, iy1 + w, iz1 + w)
     outer = outer.makeFillet(P["corner_r"], outer.Edges)
     shell = outer.cut(box(ix0, iy0, 0.0, ix1, iy1, iz1))
+    lt, lh = P["lip"]
     reg = {
         "top": box(-big, -big, iz1, big, big, big),
         "end_io": box(-big, iy0 - w - 1, th, ix0, iy1 + w + 1, iz1),
@@ -111,6 +112,8 @@ def build(profile="a1mini"):
         "ny": box(ix0, -big, th, ix1, iy0, iz1),
     }
     parts = {k: shell.common(r) for k, r in reg.items()}
+    # the top is the grown skin with a lip hanging down outside the walls (floor_v2.lip_shell, as the tray's)
+    parts["top"] = F.lip_shell(iz1 - lh, big).cut(box(ix0, iy0, -big, ix1, iy1, iz1)).cut(F.channel(-big, iz1))
 
     s = P["fan_pitch"] / 2
     fxc = sum(P["intake_fan_x"]) / 2
@@ -175,11 +178,16 @@ def build(profile="a1mini"):
     # the bracket fills the I/O slot only up to Z 120 (the PCB's top edge is at Z 125)
     slot_filler = box(-w, sy0 + clr, 120.3, 0.0, sy1 - clr, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, slot_filler] + [clamp(*c) for c in W["clamps"]])
+    # the walls' top screws: a hole through the rim and a nut pocket on its inner face (the rim is 7 thick)
+    spots = []
     for side, topx in ((1, sc["py_top"]), (-1, sc["ny_top"])):
-        y_in = iy1 + 0.01 if side > 0 else iy0 - 0.01
-        top = top.cut([cyl((x, y_in, zt), ins_d, ins_l, (0, -side, 0)) for x in topx])
-    top = top.cut([cyl((ix1 + 0.01, y, zt), ins_d, ins_l, (-1, 0, 0)) for y in SCREWS["end_top"]] +
-                  [cyl((ix0 - 0.01, y, zt), ins_d, ins_l, (1, 0, 0)) for y in SCREWS["io_top"]])
+        spots += [((x, iy1 - g if side > 0 else iy0 + g, zt), (0, -side, 0)) for x in topx]
+    spots += [((ix1 - g, y, zt), (-1, 0, 0)) for y in SCREWS["end_top"]]
+    spots += [((ix0 + g, y, zt), (1, 0, 0)) for y in SCREWS["io_top"]]
+    for c, n in spots:
+        cv, nv = V(*c), V(*n)
+        inner = cv + nv * (tt - g)
+        top = top.cut([cyl(tuple(cv - nv * 1.0), m3, tt + 2.0, n), F.nut_pocket(tuple(inner), n)])
     # the end walls hang from the top (split with it by split_top where the top has a seam along X)
     parts["top"] = top.fuse([parts["end_io"], parts["end_fan"]])
 

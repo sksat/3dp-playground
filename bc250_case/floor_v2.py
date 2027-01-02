@@ -8,7 +8,8 @@
 #   - the ducts: pads 0.1 mm under the intake funnel's bottom plate and the exhaust duct's bottom
 #   - the fans: pads 0.1 mm under their frames, with the frame's cable-exit bump relieved (as v1)
 #   - the PSU: two cross bars it stands on with a lip on its outer side, a stop at its socket face below the sockets
-#   - the rim the walls and the end plates slide over (as v1), cut away where the fans and the PSU reach the walls
+#   - the channel the walls drop into (a rim inside, a lip outside), cut away where the fans and the PSU reach the
+#     walls, and the nuts for the walls' screws in bosses on the rim
 #
 # Case coordinates as in layout_v2.py. Run in FreeCAD (GUI or freecadcmd); writes floor_v2.FCStd.
 import os
@@ -27,9 +28,15 @@ import ducts_v2  # noqa: E402
 P = dict(
     wall=3.0, corner_r=4.0,
     ix=(0.0, 424.0), iy=(-103.4, 100.6), iz1=184.0,     # layout_v2's case_inside: outside 430 x 210 x 190 mm
-    tray_h=8.0, tray_rim=(4.0, 10.0), rim_gap=0.3,
+    tray_h=8.0, tray_rim=(4.0, 12.0), rim_gap=0.3,
+    # the channel the walls drop into (2027-01-02): the rim inside, and outside a lip standing up from the tray's edge
+    # (thickness, height), so a wall is held both ways before it is screwed; the top has the same round the walls' top
+    lip=(2.0, 5.0),
     pcb_t=1.6, clr=0.4, io_slot_clr=0.3,
     m3_clear=3.4, insert_d=4.2, insert_l=6.0,
+    # the walls' screws go through into M3 nuts in the rims (no heat-set inserts): hex pockets opening on the rim's
+    # inner face, the nut pushed in from inside before the wall goes on; where the rim is thin a boss thickens it
+    nut_af=5.5, nut_t=2.4, nut_clr=0.3, nut_boss=(12.0, 6.0),
     fan=120.0, fan_hole=5.0, fan_pitch=105.0, fan_open=117.0, fan_zc=64.5,
     intake_fan_x=(0.0, 121.0),            # on the heatsink-side wall, flush with the I/O end
     end_fan_x=(397.5, 422.5), end_fan_yc=14.6,
@@ -48,12 +55,34 @@ def cyl(c, d, h, axis):
     return Part.makeCylinder(d / 2, h, V(*c), V(*axis))
 
 
+def nut_pocket(c, inward, depth=None, drop=0.0):
+    """An M3 nut's hex pocket on the axis through c along inward (a unit axis vector), opening at c and going
+    depth back against inward (the screw, coming from outside, pulls the nut into it). With drop, the pocket is a
+    slot from above instead, drop mm up from the axis, the hex standing on a corner so its flats guide it down."""
+    import math
+    af = P["nut_af"] + P["nut_clr"]
+    d = P["nut_t"] + 0.5 if depth is None else depth
+    rc = af / math.sqrt(3)
+    ax = V(*inward)
+    # two axes across the pocket: any perpendicular pair
+    u = V(0, 0, 1) if abs(ax.z) < 0.9 else V(1, 0, 0)
+    u = u - ax * u.dot(ax); u.normalize(); v = ax.cross(u)
+    a0 = 0 if drop else 30
+    pts = [V(*c) + u * (rc * math.cos(math.radians(a))) + v * (rc * math.sin(math.radians(a))) for a in range(a0, a0 + 361, 60)]
+    pocket = Part.Face(Part.makePolygon(pts)).extrude(ax * -d)
+    if drop:
+        h = af / 2
+        p0, p1 = V(*c) - v * h, V(*c) + v * h - ax * d
+        pocket = pocket.fuse(box(min(p0.x, p1.x), min(p0.y, p1.y), c[2], max(p0.x, p1.x), max(p0.y, p1.y), c[2] + drop))
+    return pocket
+
+
 IO_RIM_Y = -93.0                      # the tray rim at the I/O end stops here (the PSU starts at Y -91.5)
 # screws that hold the walls (walls_v2.py), shared so the inserts in the tray and the top line up with the holes:
 # side walls into the tray rim (bottom) and the top rim (top), at X positions per printer (PROFILES: they depend on the
 # seams); the end walls into the rims across X
 SCREWS = dict(
-    z_bot=13.0, z_top=179.0,                     # mid-height of the tray rim (Z 8..18) and the top rim (Z 174..184)
+    z_bot=16.0, z_top=174.0,      # in the rims above the tray's lip (Z 8..13) and below the top's (Z 179..184)
     end_bot=(-80.0, 90.0), end_top=(-80.0, -20.0, 50.0, 90.0),   # end-fan wall, clear of the fan (Y -46..76)
     # I/O end: the rim corner beyond the PSU, and a block of rim at Y 44 for the +Y half (its corner is the intake
     # fan's; Y 41..47 is clear of the funnel's wall, X 19, and of its lid boss, from Y 48.7); the +Y half's top
@@ -72,17 +101,37 @@ def _pad_under(shape, z_cut, z_top):
     return pad
 
 
+def lip_shell(z0, z1):
+    """The case's outer skin grown by the channel (rim gap and lip), between z0 and z1: the floor and the top are
+    this wide, the walls stand in the channel inside it."""
+    w, g, (lt, _) = P["wall"], P["rim_gap"], P["lip"]
+    (ix0, ix1), (iy0, iy1) = P["ix"], P["iy"]
+    e = w + g + lt
+    o = box(ix0 - e, iy0 - e, -w, ix1 + e, iy1 + e, P["iz1"] + w)
+    o = o.makeFillet(P["corner_r"] + g + lt, o.Edges)
+    return o.common(box(-2000, -2000, z0, 2000, 2000, z1))
+
+
+def channel(z0, z1):
+    """What the walls take from the floor or the top: their outer outline plus the gap, between z0 and z1."""
+    w, g = P["wall"], P["rim_gap"]
+    (ix0, ix1), (iy0, iy1) = P["ix"], P["iy"]
+    c = box(ix0 - w - g, iy0 - w - g, z0, ix1 + w + g, iy1 + w + g, z1)
+    return c.makeFillet(P["corner_r"] + g, [e for e in c.Edges if abs(e.BoundBox.ZLength - (z1 - z0)) < 1e-6])
+
+
 def tray(ducts=None, profile="a1mini"):
     w, th, t, clr = P["wall"], P["tray_h"], P["pcb_t"], P["clr"]
     (ix0, ix1), (iy0, iy1) = P["ix"], P["iy"]
     px0, px1, py0, py1, pz0, pz1 = P["psu"]
     big = 2000.0
 
-    outer = box(ix0 - w, iy0 - w, -w, ix1 + w, iy1 + w, P["iz1"] + w)
-    outer = outer.makeFillet(P["corner_r"], outer.Edges)
-    shell = outer.cut(box(ix0, iy0, 0.0, ix1, iy1, P["iz1"])).common(box(-big, -big, -big, big, big, th))
-
     rt, rh = P["tray_rim"]; g = P["rim_gap"]
+    lt, lh = P["lip"]
+    shell = lip_shell(-big, th + lh).cut(box(ix0, iy0, 0.0, ix1, iy1, P["iz1"]))
+    shell = shell.cut(channel(th, big))
+    # at the I/O end the lip gives way to the bracket's slot and ledge and the PSU's rear window (Y -82.5..-14.5)
+    shell = shell.cut(box(ix0 - w - g - lt - 1.0, -90.0, th - 0.01, ix0 - w + 0.01, 30.0, th + lh + 1.0))
     rim = box(ix0, iy0, 0.0, ix1, iy1, th).fuse(box(ix0 + g, iy0 + g, th - 0.01, ix1 - g, iy1 - g, th + rh))
     rim = rim.cut(box(ix0 + rt, iy0 + rt, -1.0, ix1 - rt, iy1 - rt, th + rh + 1))
     fx0, fx1 = P["intake_fan_x"]
@@ -106,7 +155,8 @@ def tray(ducts=None, profile="a1mini"):
     sy0, sy1 = -1.0 - P["io_slot_clr"], 26.5 + P["io_slot_clr"]
     io_hole = (-12.3, 6.7)
     ledge = box(-w - 13.5, 1.5, -w, -w + 0.01, 26.5, 6.5).cut(cyl((*io_hole, 6.5 - ins_l), ins_d, ins_l + 1, (0, 0, 1)))
-    floor = floor.cut([box(-w - 1, sy0, 7.0, 1.0, sy1, big), box(-w - 1, 1.5, 6.5, 1.0, 26.5, 8.5)]).fuse(ledge)
+    xo = -w - g - P["lip"][0] - 1.0                      # out through the skin grown for the channel
+    floor = floor.cut([box(xo, sy0, 7.0, 1.0, sy1, big), box(xo, 1.5, 6.5, 1.0, 26.5, 8.5)]).fuse(ledge)
 
     for x0 in (px0 + 2.0, px1 - 17.0):
         floor = floor.fuse([box(x0, iy0, 0.0, x0 + 15.0, py1, pz0),
@@ -124,15 +174,28 @@ def tray(ducts=None, profile="a1mini"):
             p.cut(box(-big, p.BoundBox.Center.y - 8.0, pad_top - 0.6, big, p.BoundBox.Center.y + 8.0, big))
             for i, p in enumerate(pads)]
     floor = floor.fuse(pads)
-    # inserts for the walls' bottom screws (walls_v2.py), into the rim from its outer face
-    ins = []
+    # the walls' bottom screws (walls_v2.py): a boss on the rim's inner face round each, a hole through, and a slot
+    # the nut drops into from the rim's top (pushed in sideways it would meet the PSU, its cross bars and the funnel)
+    bw, bt = P["nut_boss"]
+    zb = SCREWS["z_bot"]
     sc = PROFILES[profile]["screws"]
+    spots = []                                           # (point on the rim's outer face, inward unit vector)
     for side, xs_ in ((1, sc["py_bot"]), (-1, sc["ny_bot"])):
-        y = iy1 + 0.01 if side > 0 else iy0 - 0.01
-        ins += [cyl((x, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (0, -side, 0)) for x in xs_]
-    ins += [cyl((ix1 + 0.01, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (-1, 0, 0)) for y in SCREWS["end_bot"]]
-    ins += [cyl((ix0 - 0.01, y, SCREWS["z_bot"]), P["insert_d"], P["insert_l"], (1, 0, 0)) for y in SCREWS["io_bot"]]
-    floor = floor.cut(ins)
+        spots += [((x, iy1 - g if side > 0 else iy0 + g, zb), (0, -side, 0)) for x in xs_]
+    spots += [((ix1 - g, y, zb), (-1, 0, 0)) for y in SCREWS["end_bot"]]
+    spots += [((ix0 + g, y, zb), (1, 0, 0)) for y in SCREWS["io_bot"]]
+    bosses, cuts = [], []
+    for c, n in spots:
+        c, nv = V(*c), V(*n)
+        across = V(-nv.y, nv.x, 0)
+        p0 = c - across * (bw / 2)
+        p1 = c + across * (bw / 2) + nv * (bt - g)
+        bosses.append(box(min(p0.x, p1.x), min(p0.y, p1.y), th, max(p0.x, p1.x), max(p0.y, p1.y), th + rh))
+        nut_c = c + nv * ((bt - g) / 2 + P["nut_t"] / 2 + 0.25)      # mid-boss, the slot centred on it
+        cuts += [cyl(tuple(c - nv * 1.0), P["m3_clear"], bt + 2.0, n),
+                 nut_pocket(tuple(nut_c), n, P["nut_t"] + 0.5, drop=th + rh + 1.0 - zb)]
+    inside = box(ix0 + g, iy0 + g, -1.0, ix1 - g, iy1 - g, big)      # a boss at a corner stops short of the other wall
+    floor = floor.fuse([b.common(inside) for b in bosses]).cut(cuts)
 
     # ducts: pads under the funnel's bottom plate (Z 2.5..4.5) and the exhaust duct's bottom (Z 2.5..3), and the pins
     # that locate the funnel (into holes in its bottom plate, ducts_v2.PI)
@@ -182,13 +245,15 @@ PROFILES = {
         bed=256.0, out="print_p3c", x=(200.0,), y=None,
         x_joints={200.0: ((-60.0, -25.0, 25.0, 60.0),)},
         y_joints=(),
-        # the floors printed on 2026-12-28 have their inserts here, so the walls keep to them. No wall piece straddles
-        # the floor's seam with a screw either side (a piece long enough would not fit the bed); the seam is held by its
-        # dovetails and the walls' lips, and still moves by the dovetails' clearance (to be solved in the next floor)
-        screws=dict(py_bot=(170.0, 250.0, 310.0, 400.0),
-                    ny_bot=(50.0, 110.0, 250.0, 320.0, 400.0),        # 200 was on the seam; the printed floors lack it
-                    py_top=(20.0, 100.0, 170.0, 250.0, 310.0, 400.0),
-                    ny_top=(20.0, 100.0, 200.0, 250.0, 320.0, 400.0)),
+        # the walls drop into the channel and screw into nuts in the rims (2027-01-02; the floors printed on 2026-12-28
+        # had inserts and no channel, and are not kept). The wall pieces reach past the floor's seam (X 200; wall seams
+        # at 230 and 235, walls_v2) with a screw 15 mm either side of it, so a wall holds the seam shut from outside and,
+        # in both halves' channels, lines the halves up. +Y: no rim under the intake fan (X < 122); -Y: clear of the
+        # PSU's cross bars (X 2.5..17.5, 126..141)
+        screws=dict(py_bot=(140.0, 185.0, 215.0, 280.0, 345.0, 410.0),
+                    ny_bot=(60.0, 100.0, 185.0, 215.0, 280.0, 345.0, 410.0),
+                    py_top=(20.0, 100.0, 160.0, 200.0, 260.0, 320.0, 370.0, 410.0),
+                    ny_top=(20.0, 100.0, 160.0, 200.0, 260.0, 320.0, 370.0, 410.0)),
     ),
 }
 
