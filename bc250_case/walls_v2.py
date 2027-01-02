@@ -178,7 +178,8 @@ def build(profile="a1mini"):
     # the bracket fills the I/O slot only up to Z 120 (the PCB's top edge is at Z 125)
     slot_filler = box(-w, sy0 + clr, 120.3, 0.0, sy1 - clr, iz1 + 0.01)
     top = parts["top"].fuse([top_rim, slot_filler] + [clamp(*c) for c in W["clamps"]])
-    # the walls' top screws: a hole through the rim and a nut pocket on its inner face (the rim is 7 thick)
+    # the walls' top screws: a hole through the rim, and a slot from the top's outer face down the middle of the rim
+    # that the nut drops into once the top is on (held by its weight; on the inner face it fell out while the top went on)
     spots = []
     for side, topx in ((1, sc["py_top"]), (-1, sc["ny_top"])):
         spots += [((x, iy1 - g if side > 0 else iy0 + g, zt), (0, -side, 0)) for x in topx]
@@ -186,8 +187,9 @@ def build(profile="a1mini"):
     spots += [((ix0 + g, y, zt), (1, 0, 0)) for y in SCREWS["io_top"]]
     for c, n in spots:
         cv, nv = V(*c), V(*n)
-        inner = cv + nv * (tt - g)
-        top = top.cut([cyl(tuple(cv - nv * 1.0), m3, tt + 2.0, n), F.nut_pocket(tuple(inner), n)])
+        nut_c = cv + nv * ((tt - g) / 2 + P["nut_t"] / 2 + 0.25)
+        top = top.cut([cyl(tuple(cv - nv * 1.0), m3, tt + 2.0, n),
+                       F.nut_pocket(tuple(nut_c), n, P["nut_t"] + 0.5, drop=iz1 + w + 1.0 - zt)])
     # the end walls hang from the top (split with it by split_top where the top has a seam along X)
     parts["top"] = top.fuse([parts["end_io"], parts["end_fan"]])
 
